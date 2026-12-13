@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Umbraco.Community.DocumentHub.Configuration;
+using Umbraco.Community.DocumentHub.Services;
 using Umbraco.Community.DocumentHub.Sources;
 
 namespace Umbraco.Community.DocumentHub.DependencyInjection;
@@ -37,6 +38,7 @@ public static class ServiceCollectionExtensions
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<DocumentHubOptions>, DocumentHubOptionsValidator>());
 
         services.TryAddSingleton<IDocumentSourceRegistry, DocumentSourceRegistry>();
+        services.TryAddSingleton<IDocumentHubService, DocumentHubService>();
 
         return services;
     }

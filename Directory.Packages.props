@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Package. Supported Umbraco major as a range; the example sites pin their own exact Umbraco version in examples/*/Directory.Packages.props. -->
+    <PackageVersion Include="Umbraco.Cms.Api.Management" Version="[17.0.0, 18.0.0)" />
     <PackageVersion Include="Umbraco.Cms.Core" Version="[17.0.0, 18.0.0)" />
   </ItemGroup>
   <ItemGroup>
