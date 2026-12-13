@@ -1,0 +1,19 @@
+import type { UmbLocalizationDictionary } from '@umbraco-cms/backoffice/localization-api';
+
+export default {
+	documentHub: {
+		columnName: 'Naam',
+		columnFileName: 'Bestandsnaam',
+		columnSize: 'Grootte',
+		columnModified: 'Gewijzigd',
+		listView: 'Lijst',
+		noDocuments: 'Er staan geen documenten in deze collectie',
+		noCollectionsTitle: 'Geen collecties geconfigureerd',
+		noCollectionsDescription: 'Voeg collecties toe onder Umbraco:DocumentHub in de configuratie van deze site.',
+		loadErrorTitle: 'De documentatie kon niet worden geladen',
+		loadErrorDescription: 'Probeer het opnieuw. Blijft het probleem bestaan, controleer dan de configuratie en de logs van deze site.',
+		collectionErrorTitle: 'De documenten konden niet worden geladen',
+		collectionErrorDescription: 'De bron van deze collectie is niet beschikbaar. Probeer het opnieuw of controleer de logs van deze site.',
+		retry: 'Opnieuw proberen',
+	},
+} satisfies UmbLocalizationDictionary;
