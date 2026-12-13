@@ -8,7 +8,9 @@ Umbraco.Community.DocumentHub.slnx
 Directory.Build.props        Shared build settings (net10.0, nullable, implicit usings)
 Directory.Packages.props     Central package versions (Umbraco.* as a major range)
 src/
-  Umbraco.Community.DocumentHub/              The NuGet package
+  Umbraco.Community.DocumentHub/              The NuGet package: sources, configuration, API
+  Umbraco.Community.DocumentHub.Assets/       Static backoffice assets (App_Plugins/DocumentHub), packed separately
+  Umbraco.Community.DocumentHub.Client/       Backoffice client (Vite, Lit, TypeScript), builds into Assets/wwwroot
 tests/
   Umbraco.Community.DocumentHub.Tests/        NUnit tests
 examples/
@@ -18,6 +20,50 @@ pipelines/
 ```
 
 There is one example site per supported Umbraco major (`Site.17.x`, later `Site.18.x` and `Site.19.x`). Each example site references the local package project and pins its own exact Umbraco version in `examples/<site>/Directory.Packages.props`.
+
+### Backoffice client
+
+Building the Assets project runs `npm ci` (when `node_modules` is missing) and `npm run build` in the Client folder, so Node.js is required for a full build. The output in `Assets/wwwroot` is not tracked by git. Use `-p:SkipClientBuild=true` to skip the npm build when `wwwroot` is already up to date. During client development, run `npm run watch` in `src/Umbraco.Community.DocumentHub.Client`.
+
+## Configuration
+
+DocumentHub is configured in the `Umbraco:DocumentHub` section of appsettings. The configuration is validated when it is first used; errors are logged at start-up and do not stop the site.
+
+```json
+{
+  "Umbraco": {
+    "DocumentHub": {
+      "Title": "Documentation",
+      "Icon": "icon-book-alt",
+      "Collections": [
+        {
+          "Alias": "userGuides",
+          "Name": "User guides",
+          "Source": "fileSystem",
+          "Settings": { "Path": "Documentation/UserGuides" },
+          "FileExtensions": [".md", ".pdf"],
+          "SortBy": "Name",
+          "SortDirection": "Ascending"
+        }
+      ]
+    }
+  }
+}
+```
+
+| Setting | Description |
+|---|---|
+| `Title`, `Icon` | Header app title and icon. Defaults: `Documentation`, `icon-book-alt`. |
+| `Collections[].Alias` | Unique (case-insensitive) alias: letters, digits, `-`, `_`, starting with a letter. |
+| `Collections[].Name` | Name shown to users. |
+| `Collections[].Source` | Alias of a registered document source. |
+| `Collections[].Settings` | Source-specific settings. Never put credentials in `appsettings.json`: use environment variables, user secrets or Azure Key Vault. |
+| `Collections[].FileExtensions` | Allowed extensions, at least one, such as `.md`. |
+| `Collections[].SortBy`, `SortDirection` | Default sorting: `Name` or `Modified`; `Ascending` or `Descending`. |
+
+### Custom document sources
+
+Implement `IDocumentSource` and register it with `builder.AddDocumentSource<MySource>()` in a composer. Each source has a unique alias that collections refer to.
 
 ## Local development
 

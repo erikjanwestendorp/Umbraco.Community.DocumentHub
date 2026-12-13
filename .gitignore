@@ -490,3 +490,6 @@ examples/*/wwwroot/media/
 
 # Local package output
 .artifacts/
+
+# DocumentHub backoffice client build output (built by the Assets project)
+src/Umbraco.Community.DocumentHub.Assets/wwwroot/

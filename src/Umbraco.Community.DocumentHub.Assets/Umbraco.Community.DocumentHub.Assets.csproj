@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <PackageId>Umbraco.Community.DocumentHub.Assets</PackageId>
+    <RootNamespace>Umbraco.Community.DocumentHub.Assets</RootNamespace>
+    <Description>Static backoffice assets for Umbraco.Community.DocumentHub.</Description>
+    <IsPackable>true</IsPackable>
+    <StaticWebAssetBasePath>App_Plugins/DocumentHub</StaticWebAssetBasePath>
+  </PropertyGroup>
+
+  <!--
+    The backoffice client lives in ../Umbraco.Community.DocumentHub.Client (Vite, Lit, TypeScript)
+    and is built into this project's wwwroot. wwwroot is build output and is not tracked by git.
+    Pass -p:SkipClientBuild=true to skip the npm build (wwwroot must then already exist).
+  -->
+  <PropertyGroup>
+    <ClientProjectDir>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', 'Umbraco.Community.DocumentHub.Client'))</ClientProjectDir>
+    <ClientOutputDir>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', 'wwwroot'))</ClientOutputDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ClientBuildInput Include="$(ClientProjectDir)src\**\*;$(ClientProjectDir)public\**\*" />
+    <ClientBuildInput Include="$(ClientProjectDir)package.json;$(ClientProjectDir)package-lock.json;$(ClientProjectDir)vite.config.ts;$(ClientProjectDir)tsconfig.json" />
+  </ItemGroup>
+
+  <Target Name="DocumentHubRestoreClient" Condition="'$(SkipClientBuild)' != 'true' and !Exists('$(ClientProjectDir)node_modules')">
+    <Exec Command="npm ci" WorkingDirectory="$(ClientProjectDir)" />
+  </Target>
+
+  <Target Name="DocumentHubBuildClient"
+          BeforeTargets="BeforeBuild"
+          DependsOnTargets="DocumentHubRestoreClient"
+          Condition="'$(SkipClientBuild)' != 'true'"
+          Inputs="@(ClientBuildInput)"
+          Outputs="$(ClientOutputDir)umbraco-package.json">
+    <Exec Command="npm run build" WorkingDirectory="$(ClientProjectDir)" />
+  </Target>
+
+  <!-- wwwroot may not exist at evaluation time: include the generated files as static web assets after the client build. -->
+  <Target Name="DocumentHubIncludeClientOutput" AfterTargets="DocumentHubBuildClient" BeforeTargets="BeforeBuild">
+    <ItemGroup>
+      <Content Include="wwwroot\**" Exclude="@(Content)" />
+    </ItemGroup>
+  </Target>
+
+</Project>

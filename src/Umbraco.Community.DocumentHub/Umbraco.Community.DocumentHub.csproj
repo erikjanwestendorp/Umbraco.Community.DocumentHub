@@ -3,7 +3,20 @@
   <PropertyGroup>
     <PackageId>Umbraco.Community.DocumentHub</PackageId>
     <RootNamespace>Umbraco.Community.DocumentHub</RootNamespace>
+    <Description>An extensible, read-only document hub for the Umbraco backoffice.</Description>
     <IsPackable>true</IsPackable>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Umbraco.Cms.Core" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Umbraco.Community.DocumentHub.Assets\Umbraco.Community.DocumentHub.Assets.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Umbraco.Community.DocumentHub.Tests" />
+  </ItemGroup>
 
 </Project>

@@ -1,0 +1,147 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Umbraco.Community.DocumentHub.Configuration;
+using Umbraco.Community.DocumentHub.DependencyInjection;
+using Umbraco.Community.DocumentHub.Sources;
+using Umbraco.Community.DocumentHub.Tests.TestDoubles;
+
+namespace Umbraco.Community.DocumentHub.Tests.Configuration;
+
+[TestFixture]
+public class DocumentHubOptionsTests
+{
+    private static readonly Dictionary<string, string?> ExampleConfiguration = new()
+    {
+        ["Umbraco:DocumentHub:Title"] = "Docs",
+        ["Umbraco:DocumentHub:Icon"] = "icon-book",
+        ["Umbraco:DocumentHub:Collections:0:Alias"] = "releaseNotes",
+        ["Umbraco:DocumentHub:Collections:0:Name"] = "Release notes",
+        ["Umbraco:DocumentHub:Collections:0:Source"] = "azureDevOps",
+        ["Umbraco:DocumentHub:Collections:0:Settings:Organization"] = "my-organization",
+        ["Umbraco:DocumentHub:Collections:0:Settings:Path"] = "/docs/release-notes",
+        ["Umbraco:DocumentHub:Collections:0:FileExtensions:0"] = ".md",
+        ["Umbraco:DocumentHub:Collections:0:SortDirection"] = "Descending",
+        ["Umbraco:DocumentHub:Collections:1:Alias"] = "userGuides",
+        ["Umbraco:DocumentHub:Collections:1:Name"] = "User guides",
+        ["Umbraco:DocumentHub:Collections:1:Source"] = "fileSystem",
+        ["Umbraco:DocumentHub:Collections:1:Settings:Path"] = "Documentation/UserGuides",
+        ["Umbraco:DocumentHub:Collections:1:FileExtensions:0"] = ".md",
+        ["Umbraco:DocumentHub:Collections:1:FileExtensions:1"] = ".pdf",
+    };
+
+    [Test]
+    public void Binds_ExampleConfiguration()
+    {
+        DocumentHubOptions options = BuildServices(ExampleConfiguration).GetRequiredService<IOptions<DocumentHubOptions>>().Value;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(options.Title, Is.EqualTo("Docs"));
+            Assert.That(options.Icon, Is.EqualTo("icon-book"));
+            Assert.That(options.Collections, Has.Count.EqualTo(2));
+
+            DocumentCollectionOptions releaseNotes = options.Collections[0];
+            Assert.That(releaseNotes.Alias, Is.EqualTo("releaseNotes"));
+            Assert.That(releaseNotes.Source, Is.EqualTo("azureDevOps"));
+            Assert.That(releaseNotes.Settings["organization"], Is.EqualTo("my-organization"));
+            Assert.That(releaseNotes.FileExtensions, Is.EqualTo(new[] { ".md" }));
+            Assert.That(releaseNotes.SortBy, Is.EqualTo(DocumentSortField.Name));
+            Assert.That(releaseNotes.SortDirection, Is.EqualTo(DocumentSortDirection.Descending));
+
+            DocumentCollectionOptions userGuides = options.Collections[1];
+            Assert.That(userGuides.FileExtensions, Is.EqualTo(new[] { ".md", ".pdf" }));
+            Assert.That(userGuides.SortDirection, Is.EqualTo(DocumentSortDirection.Ascending));
+        });
+    }
+
+    [Test]
+    public void Defaults_WhenSectionIsMissing()
+    {
+        DocumentHubOptions options = BuildServices([]).GetRequiredService<IOptions<DocumentHubOptions>>().Value;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(options.Title, Is.EqualTo("Documentation"));
+            Assert.That(options.Icon, Is.EqualTo("icon-book-alt"));
+            Assert.That(options.Collections, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void AddDocumentHub_CalledTwice_DoesNotBindCollectionsTwice()
+    {
+        IConfiguration configuration = new ConfigurationBuilder().AddInMemoryCollection(ExampleConfiguration).Build();
+        var services = new ServiceCollection();
+        services.AddDocumentHub(configuration).AddDocumentHub(configuration);
+        services.AddDocumentSource<FileSystemFakeSource>().AddDocumentSource<AzureDevOpsFakeSource>().AddDocumentSource<FileSystemFakeSource>();
+        ServiceProvider provider = services.BuildServiceProvider();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(provider.GetRequiredService<IOptions<DocumentHubOptions>>().Value.Collections, Has.Count.EqualTo(2));
+            Assert.That(provider.GetServices<IDocumentSource>().Count(), Is.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public void Validation_Throws_WithClearMessages_ForInvalidConfiguration()
+    {
+        var configuration = new Dictionary<string, string?>
+        {
+            ["Umbraco:DocumentHub:Title"] = " ",
+            ["Umbraco:DocumentHub:Collections:0:Alias"] = "docs",
+            ["Umbraco:DocumentHub:Collections:0:Name"] = "Docs",
+            ["Umbraco:DocumentHub:Collections:0:Source"] = "sharePoint",
+            ["Umbraco:DocumentHub:Collections:0:FileExtensions:0"] = ".md",
+            ["Umbraco:DocumentHub:Collections:1:Alias"] = "DOCS",
+            ["Umbraco:DocumentHub:Collections:1:Name"] = "Docs again",
+            ["Umbraco:DocumentHub:Collections:1:Source"] = "fileSystem",
+            ["Umbraco:DocumentHub:Collections:1:FileExtensions:0"] = "*.pdf",
+        };
+
+        var exception = Assert.Throws<OptionsValidationException>(
+            () => _ = BuildServices(configuration).GetRequiredService<IOptions<DocumentHubOptions>>().Value);
+
+        Assert.That(exception!.Failures, Is.EquivalentTo(new[]
+        {
+            "Umbraco:DocumentHub:Title is required.",
+            "Umbraco:DocumentHub:Collections:0:Source 'sharePoint' is unknown (registered sources: azureDevOps, fileSystem).",
+            "Umbraco:DocumentHub:Collections:1:Alias 'DOCS' is used by more than one collection. Collection aliases must be unique (case-insensitive).",
+            "Umbraco:DocumentHub:Collections:1:FileExtensions value '*.pdf' is invalid. Use a dot followed by letters or digits, such as \".md\".",
+        }));
+    }
+
+    [Test]
+    public void Validation_ReportsMissingValues()
+    {
+        var options = new DocumentHubOptions { Collections = [new DocumentCollectionOptions { Alias = "1st" }] };
+        var validator = new DocumentHubOptionsValidator(new DocumentSourceRegistry([]));
+
+        ValidateOptionsResult result = validator.Validate(null, options);
+
+        Assert.That(result.Failures, Is.EquivalentTo(new[]
+        {
+            "Umbraco:DocumentHub:Collections:0:Alias '1st' is invalid. Use letters, digits, '-' or '_', starting with a letter.",
+            "Umbraco:DocumentHub:Collections:0:Name is required.",
+            "Umbraco:DocumentHub:Collections:0:Source is required.",
+            "Umbraco:DocumentHub:Collections:0:FileExtensions requires at least one file extension, such as \".md\".",
+        }));
+    }
+
+    [Test]
+    public void Validation_Succeeds_ForExampleConfiguration()
+    {
+        Assert.DoesNotThrow(() => _ = BuildServices(ExampleConfiguration).GetRequiredService<IOptions<DocumentHubOptions>>().Value);
+    }
+
+    private static ServiceProvider BuildServices(Dictionary<string, string?> values)
+    {
+        IConfiguration configuration = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
+        var services = new ServiceCollection();
+        services.AddDocumentHub(configuration);
+        services.AddDocumentSource<FileSystemFakeSource>();
+        services.AddDocumentSource<AzureDevOpsFakeSource>();
+        return services.BuildServiceProvider();
+    }
+}
