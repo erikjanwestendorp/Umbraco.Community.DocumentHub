@@ -2,6 +2,7 @@ using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Notifications;
 using Umbraco.Community.DocumentHub.Notifications;
 using Umbraco.Community.DocumentHub.Sources;
+using Umbraco.Community.DocumentHub.Sources.FileSystem;
 
 namespace Umbraco.Community.DocumentHub.DependencyInjection;
 
@@ -11,7 +12,7 @@ namespace Umbraco.Community.DocumentHub.DependencyInjection;
 public static class UmbracoBuilderExtensions
 {
     /// <summary>
-    /// Adds DocumentHub. Called automatically by <see cref="Composing.DocumentHubComposer"/>; calling it again has no further effect.
+    /// Adds DocumentHub and its built-in document sources. Called automatically by <see cref="Composing.DocumentHubComposer"/>; calling it again has no further effect.
     /// </summary>
     /// <param name="builder">The Umbraco builder.</param>
     /// <returns>The Umbraco builder.</returns>
@@ -20,6 +21,7 @@ public static class UmbracoBuilderExtensions
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.Services.AddDocumentHub(builder.Config);
+        builder.AddDocumentSource<FileSystemDocumentSource>();
         builder.AddNotificationHandler<UmbracoApplicationStartingNotification, DocumentHubConfigurationLogger>();
 
         return builder;

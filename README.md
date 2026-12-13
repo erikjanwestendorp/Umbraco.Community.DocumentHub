@@ -61,6 +61,17 @@ DocumentHub is configured in the `Umbraco:DocumentHub` section of appsettings. T
 | `Collections[].FileExtensions` | Allowed extensions, at least one, such as `.md`. |
 | `Collections[].SortBy`, `SortDirection` | Default sorting: `Name` or `Modified`; `Ascending` or `Descending`. |
 
+### File system source (`fileSystem`)
+
+Serves documents from a directory on the server.
+
+| Setting | Description |
+|---|---|
+| `Path` | Root directory. A relative path is resolved against the application's content root. Required. |
+| `IncludeSubdirectories` | Also list documents in subdirectories. Default `false`. |
+
+Document IDs are paths relative to `Path` with `/` as separator. Requests for absolute paths, `..` or `.` segments, hidden files or folders (starting with `.` or marked hidden/system) and symbolic links or junctions that resolve outside `Path` are rejected.
+
 ### Custom document sources
 
 Implement `IDocumentSource` and register it with `builder.AddDocumentSource<MySource>()` in a composer. Each source has a unique alias that collections refer to.
