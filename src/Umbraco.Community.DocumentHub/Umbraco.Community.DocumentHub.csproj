@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <PackageId>Umbraco.Community.DocumentHub</PackageId>
+    <RootNamespace>Umbraco.Community.DocumentHub</RootNamespace>
+    <IsPackable>true</IsPackable>
+  </PropertyGroup>
+
+</Project>
