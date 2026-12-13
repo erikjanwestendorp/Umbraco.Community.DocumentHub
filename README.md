@@ -90,6 +90,17 @@ The backoffice reads DocumentHub through its own Management API, at `/umbraco/do
 - Document IDs are only resolved within the requested collection.
 - Unknown collections and documents return `404`. Invalid configuration returns `500` and source failures return `502`; details are logged, not returned.
 
+## Backoffice
+
+DocumentHub adds a button to the backoffice header (next to search). It shows the configured `Title` and `Icon`. Clicking it opens the DocumentHub overlay as a sidebar modal, so the current backoffice page stays where it is; **Close** or Escape returns to it.
+
+- Every configured collection gets a tab; with one collection, no tabs are shown.
+- Each tab renders the same native Umbraco collection (`Umbraco.Community.DocumentHub.Collection`) with the same list view. The modal passes the configured collection alias as filter, so a new collection needs configuration only, not UI code.
+- The overlay shows a loading state, an empty state (no collections, or no documents in a collection) and an error state with **Try again**, both when the configuration cannot be loaded and when the source of a collection fails.
+- Texts are available in English and Dutch.
+
+The native collection works inside a modal without a fallback: in Umbraco 17 collection views are no longer routed, so the collection does not change the backoffice URL. Two parts are DocumentHub's own on top of the defaults: a collection context that remembers a failed request (the default context ignores failures and would show "no documents"), and a collection element that shows the error state.
+
 ## Local development
 
 Run the Umbraco 17 example site:
