@@ -76,6 +76,20 @@ Document IDs are paths relative to `Path` with `/` as separator. Requests for ab
 
 Implement `IDocumentSource` and register it with `builder.AddDocumentSource<MySource>()` in a composer. Each source has a unique alias that collections refer to.
 
+## Management API
+
+The backoffice reads DocumentHub through its own Management API, at `/umbraco/documenthub/api/v1`. The OpenAPI document is `documenthub` in the Swagger UI (`/umbraco/swagger`).
+
+| Endpoint | Description |
+|---|---|
+| `GET configuration` | Header title and icon, and the collections (alias, name, default sorting). Source settings are never returned. |
+| `GET collection/{collectionAlias}/document` | The documents of a collection, in its default sort order (`total`, `items`). |
+| `GET collection/{collectionAlias}/document/content?id={id}` | The raw document, with its MIME type, served inline with `X-Content-Type-Options: nosniff`. |
+
+- Every endpoint requires an authenticated backoffice user, through the `DocumentHub.Access` authorization policy. By default this policy equals Umbraco's backoffice access policy; register your own policy with that name to restrict access further.
+- Document IDs are only resolved within the requested collection.
+- Unknown collections and documents return `404`. Invalid configuration returns `500` and source failures return `502`; details are logged, not returned.
+
 ## Local development
 
 Run the Umbraco 17 example site:
