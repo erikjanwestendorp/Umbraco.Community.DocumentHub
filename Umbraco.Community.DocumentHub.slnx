@@ -3,6 +3,7 @@
     <Project Path="examples/Umbraco.Community.DocumentHub.Site.17.x/Umbraco.Community.DocumentHub.Site.17.x.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/Umbraco.Community.DocumentHub.Assets/Umbraco.Community.DocumentHub.Assets.csproj" />
     <Project Path="src/Umbraco.Community.DocumentHub/Umbraco.Community.DocumentHub.csproj" />
   </Folder>
   <Folder Name="/tests/">

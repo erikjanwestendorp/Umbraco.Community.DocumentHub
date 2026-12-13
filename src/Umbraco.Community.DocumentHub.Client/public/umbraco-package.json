@@ -1,0 +1,15 @@
+{
+  "$schema": "../node_modules/@umbraco-cms/backoffice/umbraco-package-schema.json",
+  "id": "Umbraco.Community.DocumentHub",
+  "name": "Umbraco.Community.DocumentHub",
+  "version": "0.0.0",
+  "allowTelemetry": true,
+  "extensions": [
+    {
+      "name": "DocumentHub Bundle",
+      "alias": "Umbraco.Community.DocumentHub.Bundle",
+      "type": "bundle",
+      "js": "/App_Plugins/DocumentHub/umbraco-community-documenthub.js"
+    }
+  ]
+}

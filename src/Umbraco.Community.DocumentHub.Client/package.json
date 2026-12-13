@@ -1,0 +1,15 @@
+{
+  "name": "umbraco-community-documenthub",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsc && vite build",
+    "watch": "vite build --watch"
+  },
+  "devDependencies": {
+    "@umbraco-cms/backoffice": "^17.9.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.1"
+  }
+}
