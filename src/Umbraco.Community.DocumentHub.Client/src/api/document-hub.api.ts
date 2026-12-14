@@ -44,4 +44,22 @@ export class DocumentHubApi {
 		);
 		return { data, error };
 	}
+
+	/**
+	 * Downloads the content of a document. Only the authenticated API is used, never the source itself.
+	 */
+	async getContent(collectionAlias: string, documentId: string, options?: UmbTryExecuteOptions) {
+		const { data, error } = await tryExecute(
+			this.#host,
+			umbHttpClient.get<{ 200: Blob }, unknown, true>({
+				url: `${BASE_URL}/collection/${encodeURIComponent(collectionAlias)}/document/content`,
+				query: { id: documentId },
+				parseAs: 'blob',
+				security: SECURITY,
+				throwOnError: true,
+			}),
+			options,
+		);
+		return { data, error };
+	}
 }

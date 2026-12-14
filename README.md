@@ -23,7 +23,7 @@ There is one example site per supported Umbraco major (`Site.17.x`, later `Site.
 
 ### Backoffice client
 
-Building the Assets project runs `npm ci` (when `node_modules` is missing) and `npm run build` in the Client folder, so Node.js is required for a full build. The output in `Assets/wwwroot` is not tracked by git. Use `-p:SkipClientBuild=true` to skip the npm build when `wwwroot` is already up to date. During client development, run `npm run watch` in `src/Umbraco.Community.DocumentHub.Client`.
+Building the Assets project runs `npm ci` (when `node_modules` is missing) and `npm run build` in the Client folder, so Node.js is required for a full build. The output in `Assets/wwwroot` is not tracked by git. Use `-p:SkipClientBuild=true` to skip the npm build when `wwwroot` is already up to date. During client development, run `npm run watch` in `src/Umbraco.Community.DocumentHub.Client`. Run the client unit tests with `npm test` in the same folder.
 
 ## Configuration
 
@@ -100,6 +100,43 @@ DocumentHub adds a button to the backoffice header (next to search). It shows th
 - Texts are available in English and Dutch.
 
 The native collection works inside a modal without a fallback: in Umbraco 17 collection views are no longer routed, so the collection does not change the backoffice URL. Two parts are DocumentHub's own on top of the defaults: a collection context that remembers a failed request (the default context ignores failures and would show "no documents"), and a collection element that shows the error state.
+
+### Documents
+
+Clicking the name of a document opens it in a second modal on top of the DocumentHub modal. That modal shows the document's name and file name, the document in the viewer that matches it, a **Download** button and, when the source has a link to the document, **Open source**. Only absolute `http`/`https` source links are shown; they open in a new tab with `noopener noreferrer`. Closing the document modal returns to the DocumentHub modal, which is still on the same collection, page and view. When no viewer matches, the modal says so and offers the download instead.
+
+### Viewers
+
+Viewers are backoffice extensions of the type `documentHubViewer`, so a package can add a viewer without changing DocumentHub:
+
+```json
+{
+  "type": "documentHubViewer",
+  "alias": "My.DocumentHubViewer.Word",
+  "name": "Word viewer",
+  "element": "/App_Plugins/MyPackage/word-viewer.js",
+  "weight": 100,
+  "meta": {
+    "mimeTypes": ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+    "fileExtensions": [".docx"]
+  }
+}
+```
+
+The element gets two properties:
+
+| Property | Type | Description |
+|---|---|---|
+| `document` | object | `collectionAlias`, `id`, `fileName`, `displayName`, `mimeType`, `size`, `created`, `modified`, `sourceUrl` (http(s) or null). |
+| `content` | object | `getBlob()` and `getText()`. The content is downloaded once, through the authenticated Management API; a viewer never gets source credentials. Both reject when the content cannot be loaded. |
+
+DocumentHub picks one viewer per document, in this order:
+
+1. The best match: an exact MIME type (`text/markdown`), then a MIME type group (`text/*`), then a file extension (`.md`). MIME types and extensions are compared case-insensitively, MIME type parameters such as `; charset=utf-8` are ignored, and `*/*` is not supported.
+2. The highest `weight` (default 0).
+3. The alias, in ordinal order, so the result does not depend on the order in which extensions are registered.
+
+DocumentHub includes a plain text viewer for `text/*` and `.txt` with weight -100. It shows the text as preformatted text, never as HTML. Conditions on viewer manifests are not evaluated.
 
 ## Local development
 
