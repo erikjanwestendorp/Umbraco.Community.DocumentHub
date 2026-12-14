@@ -14,6 +14,11 @@ export default {
 		loadErrorDescription: 'Try again. If the problem persists, check the configuration and the logs of this site.',
 		collectionErrorTitle: 'The documents could not be loaded',
 		collectionErrorDescription: 'The source of this collection is not available. Try again, or check the logs of this site.',
+		openSource: 'Open source',
+		download: 'Download',
+		noViewerTitle: 'This file type cannot be shown here',
+		noViewerDescription: 'Download the document to open it on your computer.',
+		contentError: 'The document could not be loaded. Try again later.',
 		retry: 'Try again',
 	},
 } satisfies UmbLocalizationDictionary;

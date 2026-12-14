@@ -14,6 +14,11 @@ export default {
 		loadErrorDescription: 'Probeer het opnieuw. Blijft het probleem bestaan, controleer dan de configuratie en de logs van deze site.',
 		collectionErrorTitle: 'De documenten konden niet worden geladen',
 		collectionErrorDescription: 'De bron van deze collectie is niet beschikbaar. Probeer het opnieuw of controleer de logs van deze site.',
+		openSource: 'Bron openen',
+		download: 'Downloaden',
+		noViewerTitle: 'Dit bestandstype kan hier niet worden getoond',
+		noViewerDescription: 'Download het document om het op je computer te openen.',
+		contentError: 'Het document kon niet worden geladen. Probeer het later opnieuw.',
 		retry: 'Opnieuw proberen',
 	},
 } satisfies UmbLocalizationDictionary;
