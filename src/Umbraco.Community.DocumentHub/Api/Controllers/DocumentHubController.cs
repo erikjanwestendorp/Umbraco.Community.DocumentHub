@@ -103,6 +103,8 @@ public sealed class DocumentHubController : DocumentHubControllerBase
         Response.Headers.ContentDisposition = disposition.ToString();
         Response.Headers.XContentTypeOptions = "nosniff";
         Response.Headers.CacheControl = "private, no-cache";
+        // Content is data, never a page: when opened directly, nothing in it may run or load anything.
+        Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
 
         // The stream is disposed by the result once the response has been written.
         return new FileStreamResult(content.Content, metadata.MimeType)

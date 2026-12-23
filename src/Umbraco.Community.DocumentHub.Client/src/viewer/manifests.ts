@@ -1,6 +1,8 @@
 import type { ManifestDocumentHubViewer } from './types.js';
 
 export const DOCUMENT_HUB_TEXT_VIEWER_ALIAS = 'Umbraco.Community.DocumentHub.Viewer.Text';
+export const DOCUMENT_HUB_MARKDOWN_VIEWER_ALIAS = 'Umbraco.Community.DocumentHub.Viewer.Markdown';
+export const DOCUMENT_HUB_PDF_VIEWER_ALIAS = 'Umbraco.Community.DocumentHub.Viewer.Pdf';
 
 export const manifests: Array<ManifestDocumentHubViewer> = [
 	{
@@ -13,6 +15,26 @@ export const manifests: Array<ManifestDocumentHubViewer> = [
 		meta: {
 			mimeTypes: ['text/*'],
 			fileExtensions: ['.txt'],
+		},
+	},
+	{
+		type: 'documentHubViewer',
+		alias: DOCUMENT_HUB_MARKDOWN_VIEWER_ALIAS,
+		name: 'DocumentHub Markdown Viewer',
+		element: () => import('./markdown/document-hub-markdown-viewer.element.js'),
+		meta: {
+			mimeTypes: ['text/markdown', 'text/x-markdown'],
+			fileExtensions: ['.md', '.markdown'],
+		},
+	},
+	{
+		type: 'documentHubViewer',
+		alias: DOCUMENT_HUB_PDF_VIEWER_ALIAS,
+		name: 'DocumentHub PDF Viewer',
+		element: () => import('./pdf/document-hub-pdf-viewer.element.js'),
+		meta: {
+			mimeTypes: ['application/pdf'],
+			fileExtensions: ['.pdf'],
 		},
 	},
 ];

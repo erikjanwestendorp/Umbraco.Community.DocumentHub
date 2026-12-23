@@ -19,6 +19,9 @@ export default {
 		noViewerTitle: 'Dit bestandstype kan hier niet worden getoond',
 		noViewerDescription: 'Download het document om het op je computer te openen.',
 		contentError: 'Het document kon niet worden geladen. Probeer het later opnieuw.',
+		tooLarge: 'Dit document is te groot om hier te tonen.',
+		linkNotFound: 'Het gelinkte document is niet beschikbaar in deze collectie.',
+		pdfUnavailable: 'Deze browser kan hier geen PDF-bestanden tonen.',
 		retry: 'Opnieuw proberen',
 	},
 } satisfies UmbLocalizationDictionary;

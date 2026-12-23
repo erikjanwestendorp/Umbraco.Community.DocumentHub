@@ -84,7 +84,7 @@ The backoffice reads DocumentHub through its own Management API, at `/umbraco/do
 |---|---|
 | `GET configuration` | Header title and icon, and the collections (alias, name, default sorting). Source settings are never returned. |
 | `GET collection/{collectionAlias}/document` | The documents of a collection, in its default sort order (`total`, `items`). |
-| `GET collection/{collectionAlias}/document/content?id={id}` | The raw document, with its MIME type, served inline with `X-Content-Type-Options: nosniff`. |
+| `GET collection/{collectionAlias}/document/content?id={id}` | The raw document, with its MIME type, served inline with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'; sandbox`, so nothing in it can run when the URL is opened directly. Known types: `.md`/`.markdown`, `.pdf`, `.txt` and the raster images `.png`, `.jpg`/`.jpeg`, `.gif`, `.webp`; anything else (including `.svg`) is `application/octet-stream`. |
 
 - Every endpoint requires an authenticated backoffice user, through the `DocumentHub.Access` authorization policy. By default this policy equals Umbraco's backoffice access policy; register your own policy with that name to restrict access further.
 - Document IDs are only resolved within the requested collection.
@@ -136,7 +136,32 @@ DocumentHub picks one viewer per document, in this order:
 2. The highest `weight` (default 0).
 3. The alias, in ordinal order, so the result does not depend on the order in which extensions are registered.
 
-DocumentHub includes a plain text viewer for `text/*` and `.txt` with weight -100. It shows the text as preformatted text, never as HTML. Conditions on viewer manifests are not evaluated.
+DocumentHub includes three viewers. Conditions on viewer manifests are not evaluated.
+
+| Viewer | Matches | Notes |
+|---|---|---|
+| Markdown | `text/markdown`, `text/x-markdown`, `.md`, `.markdown` | See below. |
+| PDF | `application/pdf`, `.pdf` | See below. |
+| Plain text | `text/*`, `.txt` (weight -100) | Shows the text as preformatted text, never as HTML. |
+
+#### Markdown viewer
+
+Markdown is rendered with GitHub-flavoured Markdown (headings, lists, tables, code blocks, block quotes, links) by the `marked` library that ships with the backoffice, and the HTML is sanitized with the backoffice's `DOMPurify`. Raw HTML in a document is kept only as far as it is harmless: scripts, event handlers, `style`, forms, frames, `object`/`embed`, SVG and MathML are removed. Documents larger than 1 MB are not rendered; the viewer offers the download instead.
+
+| In the document | What happens |
+|---|---|
+| `http`/`https` link | Opens in a new tab with `noopener noreferrer`. |
+| `mailto:` link | Opens the mail client. |
+| `#heading` link | Scrolls to the heading. Headings get GitHub-style ids (`## Editing content` → `#editing-content`). |
+| Relative link (`other.md`, `../guide.md`, `/guide.md`) | Opens that document of the same collection in another document modal, with its own viewer. A leading `/` is relative to the collection root. When the document is not in the collection, a message is shown. |
+| `https` image | Loaded lazily, without referrer. |
+| Inline `data:` PNG, JPEG, GIF or WebP image | Shown. |
+| Relative image (`images/screen.png`) | Loaded through the Management API, so only when the file is in the collection and its extension is allowed in `FileExtensions`. |
+| Anything else | `javascript:`, `data:` documents, `file:`, `http` images, SVG images and links that leave the collection root are not followed or loaded: links become plain text and images their alt text. |
+
+#### PDF viewer
+
+The PDF is downloaded through the Management API and shown from a local blob URL by the browser's own PDF viewer, so the viewer never talks to the source and no security header is bypassed. The content must start with the PDF signature (`%PDF-`). When the browser has no built-in PDF viewer (`navigator.pdfViewerEnabled` is false), or cannot show it inline, the viewer offers a download instead.
 
 ## Local development
 
