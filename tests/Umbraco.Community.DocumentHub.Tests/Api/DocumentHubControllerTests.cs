@@ -87,6 +87,7 @@ public class DocumentHubControllerTests
             Assert.That(reader.ReadToEnd(), Is.EqualTo("content of guide.md"));
             Assert.That(headers.ContentDisposition.ToString(), Does.StartWith("inline").And.Contain("guide.md"));
             Assert.That(headers.XContentTypeOptions.ToString(), Is.EqualTo("nosniff"));
+            Assert.That(headers.ContentSecurityPolicy.ToString(), Is.EqualTo("default-src 'none'; sandbox"));
         });
     }
 

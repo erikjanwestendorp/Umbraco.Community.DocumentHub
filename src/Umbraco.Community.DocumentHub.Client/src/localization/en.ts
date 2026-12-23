@@ -19,6 +19,9 @@ export default {
 		noViewerTitle: 'This file type cannot be shown here',
 		noViewerDescription: 'Download the document to open it on your computer.',
 		contentError: 'The document could not be loaded. Try again later.',
+		tooLarge: 'This document is too large to show here.',
+		linkNotFound: 'The linked document is not available in this collection.',
+		pdfUnavailable: 'This browser cannot show PDF files here.',
 		retry: 'Try again',
 	},
 } satisfies UmbLocalizationDictionary;
