@@ -1,4 +1,8 @@
-import type { DocumentHubConfigurationResponseModel, DocumentListResponseModel } from './types.js';
+import type {
+	DocumentHubConfigurationResponseModel,
+	DocumentListQuery,
+	DocumentListResponseModel,
+} from './types.js';
 import type { UmbControllerHost } from '@umbraco-cms/backoffice/controller-api';
 import { umbHttpClient } from '@umbraco-cms/backoffice/http-client';
 import { tryExecute, type UmbTryExecuteOptions } from '@umbraco-cms/backoffice/resources';
@@ -32,11 +36,12 @@ export class DocumentHubApi {
 		return { data, error };
 	}
 
-	async getDocuments(collectionAlias: string, options?: UmbTryExecuteOptions) {
+	async getDocuments(collectionAlias: string, query: DocumentListQuery = {}, options?: UmbTryExecuteOptions) {
 		const { data, error } = await tryExecute(
 			this.#host,
 			umbHttpClient.get<{ 200: DocumentListResponseModel }, unknown, true>({
 				url: `${BASE_URL}/collection/${encodeURIComponent(collectionAlias)}/document`,
+				query: Object.fromEntries(Object.entries(query).filter(([, value]) => value !== undefined)),
 				security: SECURITY,
 				throwOnError: true,
 			}),

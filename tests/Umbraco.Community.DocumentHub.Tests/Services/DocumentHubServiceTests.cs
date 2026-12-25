@@ -1,4 +1,6 @@
 using Microsoft.Extensions.Options;
+using Umbraco.Community.DocumentHub.Configuration;
+using Umbraco.Community.DocumentHub.Services;
 using Umbraco.Community.DocumentHub.Sources;
 using Umbraco.Community.DocumentHub.Tests.TestDoubles;
 
@@ -47,6 +49,25 @@ public class DocumentHubServiceTests
         IReadOnlyList<DocumentMetadata>? documents = await service.GetDocumentsAsync("releaseNotes");
 
         Assert.That(documents!.Select(document => document.Id), Is.EqualTo(new[] { "1.1.md", "1.0.md", "unknown-date.md" }));
+    }
+
+    [Test]
+    public async Task GetDocumentsAsync_AppliesQueryFilterAndSortField_KeepingTheDefaultDirection()
+    {
+        (var service, RecordingDocumentSource source) = DocumentHubTestServices.Create();
+        source.DocumentsByCollection["releaseNotes"] =
+        [
+            RecordingDocumentSource.Document("1.0.md", new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero)),
+            RecordingDocumentSource.Document("1.1.md", new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero)),
+            RecordingDocumentSource.Document("2.0.md"),
+        ];
+
+        IReadOnlyList<DocumentMetadata>? documents = await service.GetDocumentsAsync(
+            "releaseNotes",
+            new DocumentListQuery { Filter = "1.", SortBy = DocumentSortField.Name });
+
+        // releaseNotes sorts descending by default; only the field is overridden.
+        Assert.That(documents!.Select(document => document.Id), Is.EqualTo(new[] { "1.1.md", "1.0.md" }));
     }
 
     [Test]

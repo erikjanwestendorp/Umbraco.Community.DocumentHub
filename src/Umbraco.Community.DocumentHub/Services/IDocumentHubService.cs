@@ -16,12 +16,17 @@ public interface IDocumentHubService
     DocumentHubOptions GetConfiguration();
 
     /// <summary>
-    /// Lists the documents of a collection, sorted by the collection's default sort order.
+    /// Lists the documents of a collection, filtered and sorted by the query. Sorting falls back to the collection's
+    /// default sort order and is deterministic: documents without a value for the sort field come last.
     /// </summary>
     /// <param name="collectionAlias">The alias of the collection.</param>
+    /// <param name="query">The filter and sort order; <c>null</c> lists all documents in the default order.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The documents, or <c>null</c> when no collection with the alias is configured.</returns>
-    Task<IReadOnlyList<DocumentMetadata>?> GetDocumentsAsync(string collectionAlias, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<DocumentMetadata>?> GetDocumentsAsync(
+        string collectionAlias,
+        DocumentListQuery? query = null,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Retrieves the content of a document within a collection.

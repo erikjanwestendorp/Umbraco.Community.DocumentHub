@@ -20,7 +20,10 @@ internal sealed class DocumentHubService : IDocumentHubService
 
     public DocumentHubOptions GetConfiguration() => _options.CurrentValue;
 
-    public async Task<IReadOnlyList<DocumentMetadata>?> GetDocumentsAsync(string collectionAlias, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<DocumentMetadata>?> GetDocumentsAsync(
+        string collectionAlias,
+        DocumentListQuery? query = null,
+        CancellationToken cancellationToken = default)
     {
         if (!TryResolve(collectionAlias, out DocumentCollectionOptions? collection, out IDocumentSource? source))
         {
@@ -28,7 +31,10 @@ internal sealed class DocumentHubService : IDocumentHubService
         }
 
         IReadOnlyList<DocumentMetadata> documents = await source.GetDocumentsAsync(DocumentSourceContext.From(collection), cancellationToken);
-        return DocumentSorter.Sort(documents, collection.SortBy, collection.SortDirection);
+        return DocumentSorter.Sort(
+            DocumentFilter.Apply(documents, query?.Filter),
+            query?.SortBy ?? collection.SortBy,
+            query?.SortDirection ?? collection.SortDirection);
     }
 
     public async Task<DocumentContent?> GetContentAsync(string collectionAlias, string documentId, CancellationToken cancellationToken = default)

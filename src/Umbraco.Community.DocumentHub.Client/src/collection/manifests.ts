@@ -1,6 +1,7 @@
 import {
 	DOCUMENT_HUB_COLLECTION_ALIAS,
 	DOCUMENT_HUB_COLLECTION_REPOSITORY_ALIAS,
+	DOCUMENT_HUB_COLLECTION_TEXT_FILTER_ALIAS,
 	DOCUMENT_HUB_COLLECTION_VIEW_ALIAS,
 } from '../constants.js';
 import { UMB_COLLECTION_ALIAS_CONDITION } from '@umbraco-cms/backoffice/collection';
@@ -24,6 +25,19 @@ export const manifests: Array<UmbExtensionManifest> = [
 			repositoryAlias: DOCUMENT_HUB_COLLECTION_REPOSITORY_ALIAS,
 			noItemsLabel: '#documentHub_noDocuments',
 		},
+	},
+	{
+		// The native filter field; filtering on name or file name happens on the server.
+		type: 'collectionTextFilter',
+		kind: 'default',
+		alias: DOCUMENT_HUB_COLLECTION_TEXT_FILTER_ALIAS,
+		name: 'DocumentHub Collection Text Filter',
+		conditions: [
+			{
+				alias: UMB_COLLECTION_ALIAS_CONDITION,
+				match: DOCUMENT_HUB_COLLECTION_ALIAS,
+			},
+		],
 	},
 	{
 		type: 'collectionView',

@@ -10,4 +10,10 @@ public enum DocumentSortField
 
     /// <summary>Sort on last modified date.</summary>
     Modified,
+
+    /// <summary>Sort on file name.</summary>
+    FileName,
+
+    /// <summary>Sort on file size.</summary>
+    Size,
 }

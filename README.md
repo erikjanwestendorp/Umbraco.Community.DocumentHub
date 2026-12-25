@@ -59,7 +59,7 @@ DocumentHub is configured in the `Umbraco:DocumentHub` section of appsettings. T
 | `Collections[].Source` | Alias of a registered document source. |
 | `Collections[].Settings` | Source-specific settings. Never put credentials in `appsettings.json`: use environment variables, user secrets or Azure Key Vault. |
 | `Collections[].FileExtensions` | Allowed extensions, at least one, such as `.md`. |
-| `Collections[].SortBy`, `SortDirection` | Default sorting: `Name` or `Modified`; `Ascending` or `Descending`. |
+| `Collections[].SortBy`, `SortDirection` | Default sorting: `Name`, `FileName`, `Size` or `Modified`; `Ascending` or `Descending`. Documents without a value for the sort field (e.g. no modified date) always come last; ties are ordered by name and then ID. |
 
 ### File system source (`fileSystem`)
 
@@ -83,7 +83,7 @@ The backoffice reads DocumentHub through its own Management API, at `/umbraco/do
 | Endpoint | Description |
 |---|---|
 | `GET configuration` | Header title and icon, and the collections (alias, name, default sorting). Source settings are never returned. |
-| `GET collection/{collectionAlias}/document` | The documents of a collection, in its default sort order (`total`, `items`). |
+| `GET collection/{collectionAlias}/document?filter=&sortBy=&sortDirection=` | The documents of a collection (`total`, `items`). All parameters are optional: `filter` (at most 200 characters) keeps documents whose name or file name contains the text, ignoring case; `sortBy` and `sortDirection` override the collection's default sorting (same values as in the configuration). `total` counts the filtered documents. |
 | `GET collection/{collectionAlias}/document/content?id={id}` | The raw document, with its MIME type, served inline with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'; sandbox`, so nothing in it can run when the URL is opened directly. Known types: `.md`/`.markdown`, `.pdf`, `.txt` and the raster images `.png`, `.jpg`/`.jpeg`, `.gif`, `.webp`; anything else (including `.svg`) is `application/octet-stream`. |
 
 - Every endpoint requires an authenticated backoffice user, through the `DocumentHub.Access` authorization policy. By default this policy equals Umbraco's backoffice access policy; register your own policy with that name to restrict access further.
@@ -100,6 +100,12 @@ DocumentHub adds a button to the backoffice header (next to search). It shows th
 - Texts are available in English and Dutch.
 
 The native collection works inside a modal without a fallback: in Umbraco 17 collection views are no longer routed, so the collection does not change the backoffice URL. Two parts are DocumentHub's own on top of the defaults: a collection context that remembers a failed request (the default context ignores failures and would show "no documents"), and a collection element that shows the error state.
+
+### Filtering and sorting
+
+Above the list is the native filter field: it filters on document name and file name, ignoring case. Every column header sorts the list; clicking it again reverses the direction. Without a choice, the collection's configured `SortBy`/`SortDirection` applies. Filtering and sorting happen on the server and start on the first page.
+
+The filter text, sort order and page are remembered per collection in the backoffice's interaction memory, for as long as the backoffice is open: they are kept when returning from a document, switching tabs, or closing and reopening the overlay. Only deviations from the configured defaults are remembered.
 
 ### Documents
 
