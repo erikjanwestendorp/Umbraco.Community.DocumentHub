@@ -130,7 +130,7 @@ export class DocumentHubMarkdownViewerElement extends UmbLitElement implements D
 		if (!this.document) return;
 		this._linkError = false;
 
-		const { data } = await this.#api.getDocuments(this.document.collectionAlias, { disableNotifications: true });
+		const { data } = await this.#api.getDocuments(this.document.collectionAlias, {}, { disableNotifications: true });
 		const target = data?.items.find((item) => item.id === id) ?? data?.items.find((item) => item.id.toLowerCase() === id.toLowerCase());
 		if (!target) {
 			this._linkError = true;

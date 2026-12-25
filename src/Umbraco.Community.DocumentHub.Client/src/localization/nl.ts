@@ -8,6 +8,7 @@ export default {
 		columnModified: 'Gewijzigd',
 		listView: 'Lijst',
 		noDocuments: 'Er staan geen documenten in deze collectie',
+		noMatchingDocuments: 'Geen documenten gevonden voor dit filter',
 		noCollectionsTitle: 'Geen collecties geconfigureerd',
 		noCollectionsDescription: 'Voeg collecties toe onder Umbraco:DocumentHub in de configuratie van deze site.',
 		loadErrorTitle: 'De documentatie kon niet worden geladen',

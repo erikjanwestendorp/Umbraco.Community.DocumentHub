@@ -23,6 +23,10 @@ internal static class DocumentSorter
             DocumentSortField.Modified => documents
                 .OrderBy(document => document.Modified is null)
                 .ThenBy(document => document.Modified, descending),
+            DocumentSortField.Size => documents
+                .OrderBy(document => document.Size is null)
+                .ThenBy(document => document.Size, descending),
+            DocumentSortField.FileName => documents.OrderBy(document => document.FileName, NameComparer, descending),
             _ => documents.OrderBy(document => document.DisplayName, NameComparer, descending),
         };
 

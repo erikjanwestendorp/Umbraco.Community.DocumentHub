@@ -4,11 +4,22 @@ import type { DocumentHubCollectionFilterModel } from '../collection/types.js';
 import { DOCUMENT_HUB_COLLECTION_ALIAS, DOCUMENT_HUB_DEFAULT_ICON, DOCUMENT_HUB_DEFAULT_TITLE } from '../constants.js';
 import type { DocumentHubModalData, DocumentHubModalValue } from './document-hub-modal.token.js';
 import { css, customElement, html, nothing, repeat, state } from '@umbraco-cms/backoffice/external/lit';
-import type { UmbCollectionConfiguration } from '@umbraco-cms/backoffice/collection';
+import type { UmbCollectionConfiguration, UmbCollectionElement } from '@umbraco-cms/backoffice/collection';
+import { UMB_INTERACTION_MEMORY_CONTEXT, type UmbInteractionMemoryModel } from '@umbraco-cms/backoffice/interaction-memory';
 import { UmbModalBaseElement } from '@umbraco-cms/backoffice/modal';
 import { UmbTextStyles } from '@umbraco-cms/backoffice/style';
 
 type LoadState = 'loading' | 'error' | 'ready';
+
+interface CollectionInputs {
+	config: UmbCollectionConfiguration;
+	filter: DocumentHubCollectionFilterModel;
+	memories?: Array<UmbInteractionMemoryModel>;
+}
+
+// Key in the backoffice's global interaction memory. It lives as long as the backoffice is open, so the
+// filter, sort order and page of a collection survive switching tabs and closing and reopening the hub.
+const getMemoryUnique = (collectionAlias: string) => `Umbraco.Community.DocumentHub.Collection:${collectionAlias}`;
 
 /**
  * The DocumentHub overlay: one tab per configured collection, each rendered by the same native collection.
@@ -27,7 +38,14 @@ export class DocumentHubModalElement extends UmbModalBaseElement<DocumentHubModa
 	#api = new DocumentHubApi(this);
 
 	// <umb-collection> reloads when it gets a new config or filter object, so each collection keeps one of each.
-	#collectionInputs = new Map<string, { config: UmbCollectionConfiguration; filter: DocumentHubCollectionFilterModel }>();
+	#collectionInputs = new Map<string, CollectionInputs>();
+
+	#interactionMemory?: typeof UMB_INTERACTION_MEMORY_CONTEXT.TYPE;
+
+	constructor() {
+		super();
+		this.consumeContext(UMB_INTERACTION_MEMORY_CONTEXT, (context) => (this.#interactionMemory = context));
+	}
 
 	override connectedCallback() {
 		super.connectedCallback();
@@ -134,10 +152,27 @@ export class DocumentHubModalElement extends UmbModalBaseElement<DocumentHubModa
 					<umb-collection
 						alias=${DOCUMENT_HUB_COLLECTION_ALIAS}
 						.config=${inputs.config}
-						.filter=${inputs.filter}></umb-collection>
+						.filter=${inputs.filter}
+						.interactionMemories=${inputs.memories}
+						@interaction-memories-change=${(event: Event) => this.#onMemoriesChange(c.alias, event)}></umb-collection>
 				`;
 			},
 		);
+	}
+
+	#onMemoriesChange(collectionAlias: string, event: Event) {
+		event.stopPropagation();
+		const memories = (event.currentTarget as UmbCollectionElement).getInteractionMemories();
+		const inputs = this.#collectionInputs.get(collectionAlias);
+		// Given back when the collection is shown again, e.g. after switching tabs.
+		if (inputs) inputs.memories = memories;
+
+		const unique = getMemoryUnique(collectionAlias);
+		if (memories.length > 0) {
+			this.#interactionMemory?.memory.setMemory({ unique, memories });
+		} else {
+			this.#interactionMemory?.memory.deleteMemory(unique);
+		}
 	}
 
 	#getCollectionInputs(collection: DocumentCollectionResponseModel) {
@@ -152,6 +187,7 @@ export class DocumentHubModalElement extends UmbModalBaseElement<DocumentHubModa
 					hideCollectionActions: true,
 				},
 				filter: { collectionAlias: collection.alias },
+				memories: this.#interactionMemory?.memory.getMemory(getMemoryUnique(collection.alias))?.memories,
 			};
 			this.#collectionInputs.set(collection.alias, inputs);
 		}

@@ -51,17 +51,35 @@ public sealed class DocumentHubController : DocumentHubControllerBase
     }
 
     /// <summary>
-    /// Lists the documents of a collection, in the collection's default sort order.
+    /// Lists the documents of a collection, optionally filtered, in the requested or the collection's default sort order.
     /// </summary>
     /// <param name="collectionAlias">The alias of the collection.</param>
+    /// <param name="filter">Text the display name or file name must contain, ignoring case.</param>
+    /// <param name="sortBy">The field to sort on. Defaults to the collection's configuration.</param>
+    /// <param name="sortDirection">The sort direction. Defaults to the collection's configuration.</param>
     /// <param name="cancellationToken">A token to cancel the request.</param>
     /// <returns>The documents.</returns>
     [HttpGet("collection/{collectionAlias}/document")]
     [ProducesResponseType<DocumentListResponseModel>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<DocumentListResponseModel>> GetDocuments(string collectionAlias, CancellationToken cancellationToken)
+    public async Task<ActionResult<DocumentListResponseModel>> GetDocuments(
+        string collectionAlias,
+        [FromQuery] string? filter,
+        [FromQuery] DocumentSortField? sortBy,
+        [FromQuery] DocumentSortDirection? sortDirection,
+        CancellationToken cancellationToken)
     {
-        IReadOnlyList<DocumentMetadata>? documents = await _documentHubService.GetDocumentsAsync(collectionAlias, cancellationToken);
+        if (filter?.Length > DocumentListQuery.MaxFilterLength)
+        {
+            return Problem(
+                title: "Filter too long",
+                detail: $"The filter can be at most {DocumentListQuery.MaxFilterLength} characters.",
+                statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        var query = new DocumentListQuery { Filter = filter, SortBy = sortBy, SortDirection = sortDirection };
+        IReadOnlyList<DocumentMetadata>? documents = await _documentHubService.GetDocumentsAsync(collectionAlias, query, cancellationToken);
         if (documents is null)
         {
             return CollectionNotFound(collectionAlias);

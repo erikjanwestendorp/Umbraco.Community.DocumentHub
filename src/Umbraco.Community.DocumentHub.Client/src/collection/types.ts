@@ -11,7 +11,13 @@ export interface DocumentHubCollectionItemModel extends UmbCollectionItemModel {
 	sourceUrl: string | null;
 }
 
-/** The DocumentHub collection (from configuration) to load, passed through `<umb-collection .filter>`. */
+/**
+ * The filter of the native collection. `collectionAlias` (the configured DocumentHub collection) is passed through
+ * `<umb-collection .filter>`; `filter` is the text filter; `orderBy`/`orderDirection` hold a DocumentSortField and
+ * DocumentSortDirection, starting at the collection's configured default.
+ */
 export interface DocumentHubCollectionFilterModel extends UmbCollectionFilterModel {
 	collectionAlias?: string;
+	orderBy?: string;
+	orderDirection?: string;
 }

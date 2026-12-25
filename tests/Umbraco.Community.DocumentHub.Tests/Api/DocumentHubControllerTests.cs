@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Umbraco.Community.DocumentHub.Api.Controllers;
 using Umbraco.Community.DocumentHub.Api.Models;
 using Umbraco.Community.DocumentHub.Configuration;
+using Umbraco.Community.DocumentHub.Services;
 using Umbraco.Community.DocumentHub.Tests.TestDoubles;
 
 namespace Umbraco.Community.DocumentHub.Tests.Api;
@@ -53,7 +54,7 @@ public class DocumentHubControllerTests
             RecordingDocumentSource.Document("script.md", sourceUrl: new Uri("javascript:alert(1)")),
         ];
 
-        DocumentListResponseModel model = (await _controller.GetDocuments("userGuides", CancellationToken.None)).Value!;
+        DocumentListResponseModel model = (await _controller.GetDocuments("userGuides", null, null, null, CancellationToken.None)).Value!;
 
         Assert.Multiple(() =>
         {
@@ -64,9 +65,39 @@ public class DocumentHubControllerTests
     }
 
     [Test]
+    public async Task GetDocuments_FiltersAndSorts_WithTotalOfFilteredDocuments()
+    {
+        _source.DocumentsByCollection["userGuides"] =
+        [
+            RecordingDocumentSource.Document("guide-b.md", displayName: "Editing"),
+            RecordingDocumentSource.Document("guide-a.md", displayName: "Publishing"),
+            RecordingDocumentSource.Document("other.md", displayName: "Media"),
+        ];
+
+        DocumentListResponseModel model = (await _controller.GetDocuments(
+            "userGuides", " GUIDE ", DocumentSortField.FileName, DocumentSortDirection.Descending, CancellationToken.None)).Value!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(model.Total, Is.EqualTo(2));
+            Assert.That(model.Items.Select(item => item.Id), Is.EqualTo(new[] { "guide-b.md", "guide-a.md" }));
+        });
+    }
+
+    [Test]
+    public async Task GetDocuments_Returns400_ForTooLongFilter()
+    {
+        ActionResult<DocumentListResponseModel> result = await _controller.GetDocuments(
+            "userGuides", new string('a', DocumentListQuery.MaxFilterLength + 1), null, null, CancellationToken.None);
+
+        AssertProblem(result.Result, StatusCodes.Status400BadRequest, "Filter too long");
+        Assert.That(_source.Contexts, Is.Empty);
+    }
+
+    [Test]
     public async Task GetDocuments_Returns404_ForUnknownCollection()
     {
-        ActionResult<DocumentListResponseModel> result = await _controller.GetDocuments("unknown", CancellationToken.None);
+        ActionResult<DocumentListResponseModel> result = await _controller.GetDocuments("unknown", null, null, null, CancellationToken.None);
 
         AssertProblem(result.Result, StatusCodes.Status404NotFound, "Collection not found");
     }

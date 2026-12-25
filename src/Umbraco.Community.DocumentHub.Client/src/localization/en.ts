@@ -8,6 +8,7 @@ export default {
 		columnModified: 'Modified',
 		listView: 'List',
 		noDocuments: 'There are no documents in this collection',
+		noMatchingDocuments: 'No documents match the filter',
 		noCollectionsTitle: 'No collections configured',
 		noCollectionsDescription: 'Add collections under Umbraco:DocumentHub in the configuration of this site.',
 		loadErrorTitle: 'The documentation could not be loaded',
