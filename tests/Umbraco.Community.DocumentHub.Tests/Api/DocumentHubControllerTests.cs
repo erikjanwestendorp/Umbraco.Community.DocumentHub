@@ -95,6 +95,26 @@ public class DocumentHubControllerTests
     }
 
     [Test]
+    public void EntityTag_ChangesWithMimeTypeSizeAndModified()
+    {
+        Umbraco.Community.DocumentHub.Sources.DocumentMetadata document = RecordingDocumentSource.Document("guide.md") with
+        {
+            Size = 10,
+            Modified = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero),
+        };
+
+        string original = DocumentHubController.CreateEntityTag(document).Tag.ToString();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(DocumentHubController.CreateEntityTag(document).Tag.ToString(), Is.EqualTo(original));
+            Assert.That(DocumentHubController.CreateEntityTag(document with { MimeType = "text/plain" }).Tag.ToString(), Is.Not.EqualTo(original));
+            Assert.That(DocumentHubController.CreateEntityTag(document with { Size = 11 }).Tag.ToString(), Is.Not.EqualTo(original));
+            Assert.That(DocumentHubController.CreateEntityTag(document with { Modified = DateTimeOffset.UnixEpoch }).Tag.ToString(), Is.Not.EqualTo(original));
+        });
+    }
+
+    [Test]
     public async Task GetDocuments_Returns404_ForUnknownCollection()
     {
         ActionResult<DocumentListResponseModel> result = await _controller.GetDocuments("unknown", null, null, null, CancellationToken.None);
@@ -119,6 +139,8 @@ public class DocumentHubControllerTests
             Assert.That(headers.ContentDisposition.ToString(), Does.StartWith("inline").And.Contain("guide.md"));
             Assert.That(headers.XContentTypeOptions.ToString(), Is.EqualTo("nosniff"));
             Assert.That(headers.ContentSecurityPolicy.ToString(), Is.EqualTo("default-src 'none'; sandbox"));
+            Assert.That(file.EntityTag, Is.Not.Null);
+            Assert.That(file.EntityTag!.IsWeak, Is.True);
         });
     }
 

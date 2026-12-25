@@ -11,11 +11,13 @@ internal sealed class DocumentHubService : IDocumentHubService
 {
     private readonly IOptionsMonitor<DocumentHubOptions> _options;
     private readonly IDocumentSourceRegistry _sourceRegistry;
+    private readonly DocumentListCache _cache;
 
-    public DocumentHubService(IOptionsMonitor<DocumentHubOptions> options, IDocumentSourceRegistry sourceRegistry)
+    public DocumentHubService(IOptionsMonitor<DocumentHubOptions> options, IDocumentSourceRegistry sourceRegistry, DocumentListCache cache)
     {
         _options = options;
         _sourceRegistry = sourceRegistry;
+        _cache = cache;
     }
 
     public DocumentHubOptions GetConfiguration() => _options.CurrentValue;
@@ -30,7 +32,11 @@ internal sealed class DocumentHubService : IDocumentHubService
             return null;
         }
 
-        IReadOnlyList<DocumentMetadata> documents = await source.GetDocumentsAsync(DocumentSourceContext.From(collection), cancellationToken);
+        IReadOnlyList<DocumentMetadata> documents = await _cache.GetOrLoadAsync(
+            collection,
+            GetConfiguration().CacheDuration,
+            token => CallSourceAsync(collection, source, () => source.GetDocumentsAsync(DocumentSourceContext.From(collection), token), token),
+            cancellationToken);
         return DocumentSorter.Sort(
             DocumentFilter.Apply(documents, query?.Filter),
             query?.SortBy ?? collection.SortBy,
@@ -45,7 +51,48 @@ internal sealed class DocumentHubService : IDocumentHubService
             return null;
         }
 
-        return await source.GetContentAsync(DocumentSourceContext.From(collection), documentId, cancellationToken);
+        DocumentContent? content = await CallSourceAsync(
+            collection,
+            source,
+            () => source.GetContentAsync(DocumentSourceContext.From(collection), documentId, cancellationToken),
+            cancellationToken);
+        if (content is null)
+        {
+            return null;
+        }
+
+        long maxFileSize = collection.MaxFileSize ?? GetConfiguration().MaxFileSize;
+        bool canMeasure = content.Content.CanSeek;
+        if (content.Metadata.Size > maxFileSize || (canMeasure && content.Content.Length > maxFileSize))
+        {
+            await content.DisposeAsync();
+            throw new DocumentTooLargeException(maxFileSize);
+        }
+
+        // A seekable stream keeps range requests and Content-Length working; any other stream is cut off at the limit,
+        // which also guards sources that report no size or a wrong one.
+        return canMeasure ? content : new DocumentContent(content.Metadata, new MaxLengthStream(content.Content, maxFileSize));
+    }
+
+    /// <summary>
+    /// Calls a source, turning unexpected failures (e.g. network errors) into <see cref="DocumentSourceException"/>, so they
+    /// are reported as a failing source without details. Cancellation is passed on unchanged.
+    /// </summary>
+    private static async Task<T> CallSourceAsync<T>(
+        DocumentCollectionOptions collection,
+        IDocumentSource source,
+        Func<Task<T>> call,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await call();
+        }
+        catch (Exception exception) when (exception is not DocumentSourceException
+            && !(exception is OperationCanceledException && cancellationToken.IsCancellationRequested))
+        {
+            throw new DocumentSourceException($"Source '{source.Alias}' failed for collection '{collection.Alias}'.", exception);
+        }
     }
 
     private bool TryResolve(

@@ -1,3 +1,4 @@
+import { getContentErrorTerm } from '../document-content.js';
 import type { DocumentHubDocument, DocumentHubDocumentContent, DocumentHubViewerElement } from '../types.js';
 import { css, customElement, html, property, state } from '@umbraco-cms/backoffice/external/lit';
 import { UmbLitElement } from '@umbraco-cms/backoffice/lit-element';
@@ -18,7 +19,7 @@ export class DocumentHubTextViewerElement extends UmbLitElement implements Docum
 	private _text?: string;
 
 	@state()
-	private _failed = false;
+	private _errorTerm?: string;
 
 	protected override updated(changed: Map<PropertyKey, unknown>) {
 		if (changed.has('content')) this.#load();
@@ -26,17 +27,17 @@ export class DocumentHubTextViewerElement extends UmbLitElement implements Docum
 
 	async #load() {
 		this._text = undefined;
-		this._failed = false;
+		this._errorTerm = undefined;
 		if (!this.content) return;
 		try {
 			this._text = await this.content.getText();
-		} catch {
-			this._failed = true;
+		} catch (error) {
+			this._errorTerm = getContentErrorTerm(error);
 		}
 	}
 
 	override render() {
-		if (this._failed) return html`<p>${this.localize.term('documentHub_contentError')}</p>`;
+		if (this._errorTerm) return html`<p role="alert">${this.localize.term(this._errorTerm)}</p>`;
 		if (this._text === undefined) return html`<uui-loader></uui-loader>`;
 		return html`<pre>${this._text}</pre>`;
 	}

@@ -14,6 +14,9 @@ internal sealed class RecordingDocumentSource(string alias) : IDocumentSource
 
     public Exception? ThrowOnAccess { get; set; }
 
+    /// <summary>Creates the content stream of a document; defaults to a seekable stream with "content of {id}".</summary>
+    public Func<DocumentMetadata, Stream>? StreamFactory { get; set; }
+
     public string Alias { get; } = alias;
 
     public Task<IReadOnlyList<DocumentMetadata>> GetDocumentsAsync(DocumentSourceContext context, CancellationToken cancellationToken = default)
@@ -26,7 +29,10 @@ internal sealed class RecordingDocumentSource(string alias) : IDocumentSource
     {
         Record(context);
         DocumentMetadata? document = DocumentsByCollection.GetValueOrDefault(context.CollectionAlias)?.FirstOrDefault(candidate => candidate.Id == documentId);
-        return Task.FromResult(document is null ? null : new DocumentContent(document, new MemoryStream(Encoding.UTF8.GetBytes("content of " + document.Id))));
+        Stream? stream = document is null
+            ? null
+            : StreamFactory?.Invoke(document) ?? new MemoryStream(Encoding.UTF8.GetBytes("content of " + document.Id));
+        return Task.FromResult(document is null ? null : new DocumentContent(document, stream!));
     }
 
     public static DocumentMetadata Document(string id, DateTimeOffset? modified = null, string? displayName = null, Uri? sourceUrl = null) => new()

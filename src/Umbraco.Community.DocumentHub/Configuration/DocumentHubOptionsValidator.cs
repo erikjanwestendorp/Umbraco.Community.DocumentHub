@@ -27,6 +27,16 @@ internal sealed partial class DocumentHubOptionsValidator : IValidateOptions<Doc
             failures.Add($"{Constants.ConfigurationSection}:Icon is required.");
         }
 
+        if (options.CacheDuration < TimeSpan.Zero || options.CacheDuration > DocumentHubOptions.MaxCacheDuration)
+        {
+            failures.Add($"{Constants.ConfigurationSection}:CacheDuration must be between 00:00:00 (no caching) and 1.00:00:00.");
+        }
+
+        if (options.MaxFileSize <= 0)
+        {
+            failures.Add($"{Constants.ConfigurationSection}:MaxFileSize must be a positive number of bytes.");
+        }
+
         var aliases = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (int index = 0; index < options.Collections.Count; index++)
         {
@@ -61,6 +71,11 @@ internal sealed partial class DocumentHubOptionsValidator : IValidateOptions<Doc
                     ? "no sources are registered"
                     : "registered sources: " + string.Join(", ", _sourceRegistry.Aliases.Order(StringComparer.OrdinalIgnoreCase));
                 failures.Add($"{path}:Source '{collection.Source}' is unknown ({known}).");
+            }
+
+            if (collection.MaxFileSize <= 0)
+            {
+                failures.Add($"{path}:MaxFileSize must be a positive number of bytes.");
             }
 
             if (collection.FileExtensions.Count == 0)

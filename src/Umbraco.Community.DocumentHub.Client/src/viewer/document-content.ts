@@ -1,9 +1,9 @@
 import { DocumentHubApi } from '../api/document-hub.api.js';
 import type { DocumentHubDocument, DocumentHubDocumentContent } from './types.js';
+import { DocumentHubContentError } from './content-error.js';
 import type { UmbControllerHost } from '@umbraco-cms/backoffice/controller-api';
 
-/** Thrown by {@link DocumentHubDocumentContent} when the content cannot be retrieved. */
-export class DocumentHubContentError extends Error {}
+export { DocumentHubContentError, getContentErrorTerm } from './content-error.js';
 
 /** Downloads the content of one document at most once, however many times it is asked for. */
 export class DocumentHubDocumentContentLoader implements DocumentHubDocumentContent {
@@ -33,7 +33,11 @@ export class DocumentHubDocumentContentLoader implements DocumentHubDocumentCont
 		if (error || !(data instanceof Blob)) {
 			// Allow a retry after a failure.
 			this.#blob = undefined;
-			throw new DocumentHubContentError('The document content could not be loaded.');
+			const status = (error as { status?: unknown } | undefined)?.status;
+			throw new DocumentHubContentError(
+				'The document content could not be loaded.',
+				typeof status === 'number' ? status : undefined,
+			);
 		}
 		return data;
 	}

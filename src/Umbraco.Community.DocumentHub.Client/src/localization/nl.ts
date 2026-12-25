@@ -20,6 +20,7 @@ export default {
 		noViewerTitle: 'Dit bestandstype kan hier niet worden getoond',
 		noViewerDescription: 'Download het document om het op je computer te openen.',
 		contentError: 'Het document kon niet worden geladen. Probeer het later opnieuw.',
+		fileTooLarge: 'Dit document is groter dan de maximale bestandsgrootte van deze collectie.',
 		tooLarge: 'Dit document is te groot om hier te tonen.',
 		linkNotFound: 'Het gelinkte document is niet beschikbaar in deze collectie.',
 		pdfUnavailable: 'Deze browser kan hier geen PDF-bestanden tonen.',

@@ -107,6 +107,112 @@ public class DocumentHubServiceTests
     }
 
     [Test]
+    public async Task GetDocumentsAsync_CachesTheSourceList_PerCollection_ButFiltersAndSortsEveryRequest()
+    {
+        (var service, RecordingDocumentSource source) = DocumentHubTestServices.Create();
+        source.DocumentsByCollection["userGuides"] = [RecordingDocumentSource.Document("a.md"), RecordingDocumentSource.Document("b.md")];
+
+        await service.GetDocumentsAsync("userGuides");
+        IReadOnlyList<DocumentMetadata>? filtered = await service.GetDocumentsAsync("userGuides", new DocumentListQuery { Filter = "b" });
+        await service.GetDocumentsAsync("releaseNotes");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(filtered!.Select(document => document.Id), Is.EqualTo(new[] { "b.md" }));
+            Assert.That(source.Contexts.Select(context => context.CollectionAlias), Is.EqualTo(new[] { "userGuides", "releaseNotes" }));
+        });
+    }
+
+    [Test]
+    public async Task GetDocumentsAsync_CallsSourceEveryTime_WhenCachingIsDisabled()
+    {
+        (var service, RecordingDocumentSource source) = DocumentHubTestServices.Create(new() { ["Umbraco:DocumentHub:CacheDuration"] = "00:00:00" });
+
+        await service.GetDocumentsAsync("userGuides");
+        await service.GetDocumentsAsync("userGuides");
+
+        Assert.That(source.Contexts, Has.Count.EqualTo(2));
+    }
+
+    [Test]
+    public void UnexpectedSourceErrors_BecomeDocumentSourceExceptions_AndAreNotCached()
+    {
+        (var service, RecordingDocumentSource source) = DocumentHubTestServices.Create();
+        source.ThrowOnAccess = new HttpRequestException("Connection refused");
+
+        var listError = Assert.ThrowsAsync<DocumentSourceException>(() => service.GetDocumentsAsync("userGuides"));
+        var contentError = Assert.ThrowsAsync<DocumentSourceException>(() => service.GetContentAsync("userGuides", "a.md"));
+        source.ThrowOnAccess = null;
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(listError!.InnerException, Is.TypeOf<HttpRequestException>());
+            Assert.That(listError.Message, Is.EqualTo("Source 'memory' failed for collection 'userGuides'."));
+            Assert.That(contentError!.InnerException, Is.TypeOf<HttpRequestException>());
+            Assert.That(await service.GetDocumentsAsync("userGuides"), Is.Empty);
+        });
+    }
+
+    [Test]
+    public void Cancellation_IsPassedOn()
+    {
+        (var service, RecordingDocumentSource source) = DocumentHubTestServices.Create(new() { ["Umbraco:DocumentHub:CacheDuration"] = "00:00:00" });
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        source.ThrowOnAccess = new OperationCanceledException(cancellation.Token);
+
+        Assert.CatchAsync<OperationCanceledException>(() => service.GetDocumentsAsync("userGuides", cancellationToken: cancellation.Token));
+    }
+
+    [Test]
+    public void GetContentAsync_Throws_WhenReportedSizeExceedsLimit()
+    {
+        (var service, RecordingDocumentSource source) = DocumentHubTestServices.Create(new() { ["Umbraco:DocumentHub:MaxFileSize"] = "100" });
+        source.DocumentsByCollection["userGuides"] = [RecordingDocumentSource.Document("big.pdf") with { Size = 101 }];
+
+        var exception = Assert.ThrowsAsync<DocumentTooLargeException>(() => service.GetContentAsync("userGuides", "big.pdf"));
+
+        Assert.That(exception!.MaxFileSize, Is.EqualTo(100));
+    }
+
+    [Test]
+    public void GetContentAsync_Throws_WhenSeekableStreamExceedsLimit_EvenWithoutReportedSize()
+    {
+        (var service, RecordingDocumentSource source) = DocumentHubTestServices.Create(new() { ["Umbraco:DocumentHub:MaxFileSize"] = "10" });
+        source.DocumentsByCollection["userGuides"] = [RecordingDocumentSource.Document("guide.md")];
+
+        Assert.ThrowsAsync<DocumentTooLargeException>(() => service.GetContentAsync("userGuides", "guide.md"));
+    }
+
+    [Test]
+    public async Task GetContentAsync_CutsOffNonSeekableStreams_AtTheLimit()
+    {
+        (var service, RecordingDocumentSource source) = DocumentHubTestServices.Create(new() { ["Umbraco:DocumentHub:MaxFileSize"] = "10" });
+        source.DocumentsByCollection["userGuides"] = [RecordingDocumentSource.Document("guide.md")];
+        source.StreamFactory = _ => new NonSeekableStream(new byte[11]);
+
+        await using DocumentContent? content = await service.GetContentAsync("userGuides", "guide.md");
+
+        Assert.ThrowsAsync<DocumentTooLargeException>(() => content!.Content.CopyToAsync(Stream.Null));
+    }
+
+    [Test]
+    public async Task GetContentAsync_UsesCollectionMaxFileSize_OverTheGlobalOne()
+    {
+        (var service, RecordingDocumentSource source) = DocumentHubTestServices.Create(new()
+        {
+            ["Umbraco:DocumentHub:MaxFileSize"] = "10",
+            ["Umbraco:DocumentHub:Collections:1:MaxFileSize"] = "1000",
+        });
+        source.DocumentsByCollection["userGuides"] = [RecordingDocumentSource.Document("guide.md") with { Size = 500 }];
+        source.StreamFactory = _ => new NonSeekableStream(new byte[500]);
+
+        await using DocumentContent? content = await service.GetContentAsync("userGuides", "guide.md");
+
+        Assert.DoesNotThrowAsync(() => content!.Content.CopyToAsync(Stream.Null));
+    }
+
+    [Test]
     public void InvalidConfiguration_ThrowsOptionsValidationException()
     {
         (var service, _) = DocumentHubTestServices.Create(new() { ["Umbraco:DocumentHub:Collections:1:Alias"] = "releaseNotes" });

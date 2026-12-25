@@ -1,4 +1,4 @@
-import { downloadDocument } from '../document-content.js';
+import { downloadDocument, getContentErrorTerm } from '../document-content.js';
 import type { DocumentHubDocument, DocumentHubDocumentContent, DocumentHubViewerElement } from '../types.js';
 import { hasPdfSignature } from './pdf-signature.js';
 import { css, customElement, html, property, state } from '@umbraco-cms/backoffice/external/lit';
@@ -18,6 +18,9 @@ export class DocumentHubPdfViewerElement extends UmbLitElement implements Docume
 
 	@property({ attribute: false })
 	content?: DocumentHubDocumentContent;
+
+	@state()
+	private _errorTerm = 'documentHub_contentError';
 
 	@state()
 	private _state: ViewState = 'loading';
@@ -54,8 +57,10 @@ export class DocumentHubPdfViewerElement extends UmbLitElement implements Docume
 			if (loadId !== this.#loadId) return;
 			this._url = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
 			this._state = 'inline';
-		} catch {
-			if (loadId === this.#loadId) this._state = 'error';
+		} catch (error) {
+			if (loadId !== this.#loadId) return;
+			this._errorTerm = getContentErrorTerm(error);
+			this._state = 'error';
 		}
 	}
 
@@ -82,7 +87,7 @@ export class DocumentHubPdfViewerElement extends UmbLitElement implements Docume
 			case 'loading':
 				return html`<uui-loader></uui-loader>`;
 			case 'error':
-				return html`<p role="alert">${this.localize.term('documentHub_contentError')}</p>`;
+				return html`<p role="alert">${this.localize.term(this._errorTerm)}</p>`;
 			case 'unavailable':
 				return this.#renderDownload(this.localize.term('documentHub_pdfUnavailable'));
 			case 'inline':

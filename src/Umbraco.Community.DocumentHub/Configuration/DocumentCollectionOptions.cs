@@ -42,4 +42,10 @@ public sealed class DocumentCollectionOptions
     /// The default sort direction.
     /// </summary>
     public DocumentSortDirection SortDirection { get; set; } = DocumentSortDirection.Ascending;
+
+    /// <summary>
+    /// The largest document of this collection, in bytes, that may be served; <c>null</c> uses
+    /// <see cref="DocumentHubOptions.MaxFileSize"/>.
+    /// </summary>
+    public long? MaxFileSize { get; set; }
 }

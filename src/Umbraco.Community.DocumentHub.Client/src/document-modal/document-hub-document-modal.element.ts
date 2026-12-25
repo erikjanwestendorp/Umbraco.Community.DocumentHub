@@ -1,4 +1,4 @@
-import { downloadDocument, DocumentHubDocumentContentLoader } from '../viewer/document-content.js';
+import { downloadDocument, getContentErrorTerm, DocumentHubDocumentContentLoader } from '../viewer/document-content.js';
 import { getSafeSourceUrl } from '../viewer/safe-source-url.js';
 import { resolveDocumentViewer } from '../viewer/resolve-document-viewer.js';
 import type { DocumentHubViewerElement, ManifestDocumentHubViewer } from '../viewer/types.js';
@@ -28,7 +28,7 @@ export class DocumentHubDocumentModalElement extends UmbModalBaseElement<
 	private _downloading = false;
 
 	@state()
-	private _downloadFailed = false;
+	private _downloadError?: string;
 
 	#content?: DocumentHubDocumentContentLoader;
 	#viewerAlias?: string;
@@ -76,11 +76,11 @@ export class DocumentHubDocumentModalElement extends UmbModalBaseElement<
 		const document = this.data?.document;
 		if (!document || !this.#content) return;
 		this._downloading = true;
-		this._downloadFailed = false;
+		this._downloadError = undefined;
 		try {
 			await downloadDocument(this.#content, document);
-		} catch {
-			this._downloadFailed = true;
+		} catch (error) {
+			this._downloadError = getContentErrorTerm(error);
 		} finally {
 			this._downloading = false;
 		}
@@ -102,8 +102,8 @@ export class DocumentHubDocumentModalElement extends UmbModalBaseElement<
 					<span id="file-name">${document.fileName}</span>
 				</div>
 				${this.#renderViewer()}
-				${this._downloadFailed
-					? html`<span slot="footer-info" role="alert">${this.localize.term('documentHub_contentError')}</span>`
+				${this._downloadError
+					? html`<span slot="footer-info" role="alert">${this.localize.term(this._downloadError)}</span>`
 					: nothing}
 				${sourceUrl
 					? html`<uui-button

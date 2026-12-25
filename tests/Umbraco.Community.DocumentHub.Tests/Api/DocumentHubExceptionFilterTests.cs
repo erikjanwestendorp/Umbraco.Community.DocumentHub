@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Umbraco.Community.DocumentHub.Api.Filters;
 using Umbraco.Community.DocumentHub.Configuration;
+using Umbraco.Community.DocumentHub.Services;
 using Umbraco.Community.DocumentHub.Sources;
 
 namespace Umbraco.Community.DocumentHub.Tests.Api;
@@ -30,6 +31,15 @@ public class DocumentHubExceptionFilterTests
         ExceptionContext context = Handle(new DocumentSourceException(@"The directory 'C:\secret\path' does not exist."));
 
         AssertProblem(context, StatusCodes.Status502BadGateway, notContaining: "secret");
+    }
+
+    [Test]
+    public void TooLargeDocuments_Become413()
+    {
+        ExceptionContext context = Handle(new DocumentTooLargeException(1024));
+
+        AssertProblem(context, StatusCodes.Status413PayloadTooLarge, notContaining: "secret");
+        Assert.That(((ProblemDetails)((ObjectResult)context.Result!).Value!).Detail, Does.Contain("1024 bytes"));
     }
 
     [Test]
@@ -57,6 +67,8 @@ public class DocumentHubExceptionFilterTests
             Assert.That(context.ExceptionHandled, Is.True);
             Assert.That(result.StatusCode, Is.EqualTo(statusCode));
             Assert.That(problem.Status, Is.EqualTo(statusCode));
+            Assert.That(problem.Type, Does.StartWith("https://tools.ietf.org/html/rfc9110#"));
+            Assert.That(problem.Title, Is.Not.Empty);
             Assert.That(problem.Detail, Does.Not.Contain(notContaining));
         });
     }
