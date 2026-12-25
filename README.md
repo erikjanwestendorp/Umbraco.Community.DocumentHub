@@ -54,12 +54,22 @@ DocumentHub is configured in the `Umbraco:DocumentHub` section of appsettings. T
 | Setting | Description |
 |---|---|
 | `Title`, `Icon` | Header app title and icon. Defaults: `Documentation`, `icon-book-alt`. |
+| `CacheDuration` | How long the document list of a collection is cached in memory, as a time span. Default `00:05:00`; `00:00:00` disables caching; at most `1.00:00:00`. |
+| `MaxFileSize` | The largest document that is served, in bytes. Default `52428800` (50 MB). |
 | `Collections[].Alias` | Unique (case-insensitive) alias: letters, digits, `-`, `_`, starting with a letter. |
 | `Collections[].Name` | Name shown to users. |
 | `Collections[].Source` | Alias of a registered document source. |
 | `Collections[].Settings` | Source-specific settings. Never put credentials in `appsettings.json`: use environment variables, user secrets or Azure Key Vault. |
 | `Collections[].FileExtensions` | Allowed extensions, at least one, such as `.md`. |
+| `Collections[].MaxFileSize` | Optional: overrides `MaxFileSize` for this collection. |
 | `Collections[].SortBy`, `SortDirection` | Default sorting: `Name`, `FileName`, `Size` or `Modified`; `Ascending` or `Descending`. Documents without a value for the sort field (e.g. no modified date) always come last; ties are ordered by name and then ID. |
+
+### Caching and security
+
+- **Caching.** The document list of each collection is kept in memory for `CacheDuration`; filtering and sorting run on every request. Entries are keyed by collection and by a hash of the collection's source configuration (source, settings, file extensions), so a configuration change is picked up at once and no setting (such as a token) is stored in a key. All users with access get the same list: sources do not receive the user, so there is no per-user scope. Concurrent requests share one source call; failures are not cached. The cache is per server: in a load-balanced setup each server has its own. Document content is not cached on the server; the browser revalidates it with `ETag` and `Last-Modified`.
+- **Access.** Every endpoint requires the `DocumentHub.Access` policy, which by default is Umbraco's backoffice access policy; other requests get 401. A document ID is only resolved within the collection in the URL, so a document of another collection gives 404.
+- **Files.** Only the configured extensions are listed and served. The file system source rejects absolute paths, traversal, hidden files and links that leave the root. Documents above `MaxFileSize` give 413; for sources that cannot tell the size up front, the response is cut off at the limit.
+- **Failures.** Source failures (including unexpected errors such as network errors) give 502 with a generic message; the details are logged. DocumentHub never logs or returns collection settings. Document content is served with `nosniff` and a sandboxing `Content-Security-Policy`.
 
 ### File system source (`fileSystem`)
 

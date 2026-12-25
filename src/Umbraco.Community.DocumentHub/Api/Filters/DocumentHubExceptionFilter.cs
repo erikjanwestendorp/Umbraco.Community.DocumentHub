@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Umbraco.Community.DocumentHub.Services;
 using Umbraco.Community.DocumentHub.Sources;
 
 namespace Umbraco.Community.DocumentHub.Api.Filters;
@@ -30,6 +31,16 @@ internal sealed class DocumentHubExceptionFilter : IExceptionFilter
                 context.ExceptionHandled = true;
                 break;
 
+            case DocumentTooLargeException exception:
+                context.Result = Problem(
+                    StatusCodes.Status413PayloadTooLarge,
+                    "Document too large",
+                    $"The document is larger than the maximum file size of {exception.MaxFileSize} bytes.");
+                context.ExceptionHandled = true;
+                break;
+
+            // The message is logged, never returned. Sources must not put credentials in exception messages;
+            // the configured settings are never logged by DocumentHub.
             case DocumentSourceException exception:
                 _logger.LogError(exception, "DocumentHub document source failed: {Message}", exception.Message);
                 context.Result = Problem(
@@ -41,6 +52,19 @@ internal sealed class DocumentHubExceptionFilter : IExceptionFilter
         }
     }
 
+    // The type is required: the backoffice HTTP client only uses a problem body that has one, and shows a generic
+    // message otherwise. These are the same RFC 9110 references ASP.NET Core uses for its own problem details.
+    private static readonly Dictionary<int, string> ProblemTypes = new()
+    {
+        [StatusCodes.Status413PayloadTooLarge] = "https://tools.ietf.org/html/rfc9110#section-15.5.14",
+        [StatusCodes.Status500InternalServerError] = "https://tools.ietf.org/html/rfc9110#section-15.6.1",
+        [StatusCodes.Status502BadGateway] = "https://tools.ietf.org/html/rfc9110#section-15.6.3",
+    };
+
     private static ObjectResult Problem(int statusCode, string title, string detail)
-        => new(new ProblemDetails { Status = statusCode, Title = title, Detail = detail }) { StatusCode = statusCode };
+        => new(new ProblemDetails { Type = ProblemTypes[statusCode], Status = statusCode, Title = title, Detail = detail })
+        {
+            StatusCode = statusCode,
+            ContentTypes = { "application/problem+json" },
+        };
 }

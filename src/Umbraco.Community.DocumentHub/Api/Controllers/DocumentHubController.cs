@@ -103,6 +103,7 @@ public sealed class DocumentHubController : DocumentHubControllerBase
     [Produces("application/octet-stream", "application/json")]
     [ProducesResponseType<FileStreamResult>(StatusCodes.Status200OK, "application/octet-stream")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status413PayloadTooLarge)]
     public async Task<IActionResult> GetDocumentContent(string collectionAlias, [FromQuery] string id, CancellationToken cancellationToken)
     {
         DocumentContent? content = await _documentHubService.GetContentAsync(collectionAlias, id, cancellationToken);
@@ -128,8 +129,20 @@ public sealed class DocumentHubController : DocumentHubControllerBase
         return new FileStreamResult(content.Content, metadata.MimeType)
         {
             LastModified = metadata.Modified,
+            EntityTag = CreateEntityTag(metadata),
             EnableRangeProcessing = true,
         };
+    }
+
+    /// <summary>
+    /// A weak validator over everything that changes the response, including the MIME type: with only Last-Modified, a
+    /// browser would reuse a cached response with an outdated Content-Type after the MIME mapping changes.
+    /// </summary>
+    internal static EntityTagHeaderValue CreateEntityTag(DocumentMetadata metadata)
+    {
+        string value = string.Join('\n', metadata.Id, metadata.MimeType, metadata.Size, metadata.Modified?.ToUnixTimeMilliseconds());
+        byte[] hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(value));
+        return new EntityTagHeaderValue("\"" + Convert.ToHexString(hash, 0, 16) + "\"", isWeak: true);
     }
 
     private ObjectResult CollectionNotFound(string collectionAlias)

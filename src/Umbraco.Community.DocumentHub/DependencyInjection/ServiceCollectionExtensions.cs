@@ -38,6 +38,8 @@ public static class ServiceCollectionExtensions
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<DocumentHubOptions>, DocumentHubOptionsValidator>());
 
         services.TryAddSingleton<IDocumentSourceRegistry, DocumentSourceRegistry>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<DocumentListCache>();
         services.TryAddSingleton<IDocumentHubService, DocumentHubService>();
 
         return services;

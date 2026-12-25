@@ -1,6 +1,6 @@
 import { DocumentHubApi } from '../../api/document-hub.api.js';
 import { DOCUMENT_HUB_DOCUMENT_MODAL } from '../../document-modal/document-hub-document-modal.token.js';
-import { downloadDocument } from '../document-content.js';
+import { downloadDocument, getContentErrorTerm } from '../document-content.js';
 import type { DocumentHubDocument, DocumentHubDocumentContent, DocumentHubViewerElement } from '../types.js';
 import { MARKDOWN_MAX_LENGTH, renderMarkdown } from './render-markdown.js';
 import { css, customElement, html, nothing, property, query, state } from '@umbraco-cms/backoffice/external/lit';
@@ -21,6 +21,9 @@ export class DocumentHubMarkdownViewerElement extends UmbLitElement implements D
 
 	@property({ attribute: false })
 	content?: DocumentHubDocumentContent;
+
+	@state()
+	private _errorTerm = 'documentHub_contentError';
 
 	@state()
 	private _state: ViewState = 'loading';
@@ -72,8 +75,10 @@ export class DocumentHubMarkdownViewerElement extends UmbLitElement implements D
 			this.#fragment = fragment;
 			this._state = 'ready';
 			for (const image of documentImages) this.#loadImage(image.element, image.id, loadId);
-		} catch {
-			if (loadId === this.#loadId) this._state = 'error';
+		} catch (error) {
+			if (loadId !== this.#loadId) return;
+			this._errorTerm = getContentErrorTerm(error);
+			this._state = 'error';
 		}
 	}
 
@@ -160,7 +165,7 @@ export class DocumentHubMarkdownViewerElement extends UmbLitElement implements D
 			case 'loading':
 				return html`<uui-loader></uui-loader>`;
 			case 'error':
-				return html`<p role="alert">${this.localize.term('documentHub_contentError')}</p>`;
+				return html`<p role="alert">${this.localize.term(this._errorTerm)}</p>`;
 			case 'too-large':
 				return html`
 					<p>${this.localize.term('documentHub_tooLarge')}</p>

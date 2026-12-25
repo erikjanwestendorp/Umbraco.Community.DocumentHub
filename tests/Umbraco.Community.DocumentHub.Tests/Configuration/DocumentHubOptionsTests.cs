@@ -65,6 +65,8 @@ public class DocumentHubOptionsTests
             Assert.That(options.Title, Is.EqualTo("Documentation"));
             Assert.That(options.Icon, Is.EqualTo("icon-book-alt"));
             Assert.That(options.Collections, Is.Empty);
+            Assert.That(options.CacheDuration, Is.EqualTo(TimeSpan.FromMinutes(5)));
+            Assert.That(options.MaxFileSize, Is.EqualTo(50L * 1024 * 1024));
         });
     }
 
@@ -127,6 +129,56 @@ public class DocumentHubOptionsTests
             "Umbraco:DocumentHub:Collections:0:Source is required.",
             "Umbraco:DocumentHub:Collections:0:FileExtensions requires at least one file extension, such as \".md\".",
         }));
+    }
+
+    [TestCase("-00:00:01")]
+    [TestCase("1.00:00:01")]
+    public void Validation_RejectsCacheDurationOutOfRange(string duration)
+    {
+        var options = new DocumentHubOptions { CacheDuration = TimeSpan.Parse(duration, System.Globalization.CultureInfo.InvariantCulture) };
+
+        ValidateOptionsResult result = new DocumentHubOptionsValidator(new DocumentSourceRegistry([])).Validate(null, options);
+
+        Assert.That(result.Failures, Is.EqualTo(new[] { "Umbraco:DocumentHub:CacheDuration must be between 00:00:00 (no caching) and 1.00:00:00." }));
+    }
+
+    [Test]
+    public void Validation_RejectsNonPositiveMaxFileSizes()
+    {
+        var options = new DocumentHubOptions
+        {
+            MaxFileSize = 0,
+            Collections = [new DocumentCollectionOptions { Alias = "docs", Name = "Docs", Source = "fileSystem", FileExtensions = [".md"], MaxFileSize = -1 }],
+        };
+
+        ValidateOptionsResult result = new DocumentHubOptionsValidator(new DocumentSourceRegistry([new FileSystemFakeSource()])).Validate(null, options);
+
+        Assert.That(result.Failures, Is.EquivalentTo(new[]
+        {
+            "Umbraco:DocumentHub:MaxFileSize must be a positive number of bytes.",
+            "Umbraco:DocumentHub:Collections:0:MaxFileSize must be a positive number of bytes.",
+        }));
+    }
+
+    [Test]
+    public void Validation_NeverReportsSettingValues()
+    {
+        var options = new DocumentHubOptions
+        {
+            Collections =
+            [
+                new DocumentCollectionOptions
+                {
+                    Alias = "docs",
+                    Source = "unknown",
+                    Settings = new(StringComparer.OrdinalIgnoreCase) { ["Token"] = "secret-token" },
+                },
+            ],
+        };
+
+        ValidateOptionsResult result = new DocumentHubOptionsValidator(new DocumentSourceRegistry([])).Validate(null, options);
+
+        Assert.That(result.Failures, Has.None.Contain("secret-token"));
     }
 
     [Test]
