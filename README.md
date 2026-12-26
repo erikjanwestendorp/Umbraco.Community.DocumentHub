@@ -82,6 +82,49 @@ Serves documents from a directory on the server.
 
 Document IDs are paths relative to `Path` with `/` as separator. Requests for absolute paths, `..` or `.` segments, hidden files or folders (starting with `.` or marked hidden/system) and symbolic links or junctions that resolve outside `Path` are rejected.
 
+### Azure DevOps source (`azureDevOps`)
+
+Serves documents from a directory in an Azure DevOps Git repository. Documents are read through the Git REST API when they are requested (and cached for `CacheDuration`), so a new commit shows up without importing anything into Umbraco or deploying the site.
+
+| Setting | Description |
+|---|---|
+| `Organization`, `Project`, `Repository` | Where the repository is. The repository can be a name or an ID. Required. |
+| `Branch` | The branch to read. Defaults to the repository's default branch. |
+| `Path` | The directory, such as `/docs/release-notes`. Defaults to the repository root. |
+| `IncludeSubdirectories` | `true` to include documents in subdirectories; their IDs keep the relative path. Default `false`. |
+| `PersonalAccessToken` | A personal access token with only the **Code (Read)** scope. Leave it out for public projects. |
+| `BaseUrl` | For Azure DevOps Server, such as `https://devops.example.com/tfs`. Defaults to `https://dev.azure.com`. Must use HTTPS. |
+
+```json
+{
+  "Alias": "releaseNotes",
+  "Name": "Release notes",
+  "Source": "azureDevOps",
+  "Settings": {
+    "Organization": "my-organization",
+    "Project": "my-project",
+    "Repository": "my-repository",
+    "Branch": "main",
+    "Path": "/docs/release-notes"
+  },
+  "FileExtensions": [".md"],
+  "SortBy": "Modified",
+  "SortDirection": "Descending"
+}
+```
+
+Keep the token out of `appsettings.json`. Locally, store it in user secrets (the example site has a `UserSecretsId`); the index is the position of the collection in `Collections`:
+
+```sh
+dotnet user-secrets set "Umbraco:DocumentHub:Collections:1:Settings:PersonalAccessToken" "<token>" --project examples/Umbraco.Community.DocumentHub.Site.17.x
+```
+
+On a server use an environment variable (`Umbraco__DocumentHub__Collections__1__Settings__PersonalAccessToken`) or Azure Key Vault.
+
+- The token is sent only to `BaseUrl`, over HTTPS, as basic authentication. Redirects are not followed, so it never goes anywhere else.
+- **Modified** is the date of the last commit that changed the file. The size is only known when a document is opened. **Open source** links to the file in the Azure DevOps web UI.
+- A refused token (401, 403, or Azure DevOps' sign-in page) and other upstream failures show the collection's error state and are logged without the token. Requests time out after 30 seconds.
+
 ### Custom document sources
 
 Implement `IDocumentSource` and register it with `builder.AddDocumentSource<MySource>()` in a composer. Each source has a unique alias that collections refer to.

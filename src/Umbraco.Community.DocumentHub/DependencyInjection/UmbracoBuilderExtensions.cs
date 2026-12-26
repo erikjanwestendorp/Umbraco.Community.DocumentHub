@@ -11,6 +11,7 @@ using Umbraco.Community.DocumentHub.Authorization;
 using Umbraco.Cms.Core.Notifications;
 using Umbraco.Community.DocumentHub.Notifications;
 using Umbraco.Community.DocumentHub.Sources;
+using Umbraco.Community.DocumentHub.Sources.AzureDevOps;
 using Umbraco.Community.DocumentHub.Sources.FileSystem;
 
 namespace Umbraco.Community.DocumentHub.DependencyInjection;
@@ -31,6 +32,13 @@ public static class UmbracoBuilderExtensions
 
         builder.Services.AddDocumentHub(builder.Config);
         builder.AddDocumentSource<FileSystemDocumentSource>();
+        builder.AddDocumentSource<AzureDevOpsDocumentSource>();
+
+        // Redirects are not followed: Azure DevOps redirects an unauthenticated request to its sign-in page, and the
+        // token must never be sent anywhere else. Timeouts surface as a failing source (502).
+        builder.Services
+            .AddHttpClient(AzureDevOpsDocumentSource.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(30))
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
 
         // Management API
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IPostConfigureOptions<AuthorizationOptions>, DocumentHubAuthorizationOptions>());

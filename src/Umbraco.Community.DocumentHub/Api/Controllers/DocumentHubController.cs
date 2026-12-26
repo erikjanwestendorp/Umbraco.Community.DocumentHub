@@ -140,7 +140,7 @@ public sealed class DocumentHubController : DocumentHubControllerBase
     /// </summary>
     internal static EntityTagHeaderValue CreateEntityTag(DocumentMetadata metadata)
     {
-        string value = string.Join('\n', metadata.Id, metadata.MimeType, metadata.Size, metadata.Modified?.ToUnixTimeMilliseconds());
+        string value = string.Join('\n', metadata.Id, metadata.MimeType, metadata.Size, metadata.Modified?.ToUnixTimeMilliseconds(), metadata.Version);
         byte[] hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(value));
         return new EntityTagHeaderValue("\"" + Convert.ToHexString(hash, 0, 16) + "\"", isWeak: true);
     }
