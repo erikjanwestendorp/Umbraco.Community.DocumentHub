@@ -44,4 +44,10 @@ public sealed record DocumentMetadata
     /// A link to the document at its source, for example in the Azure DevOps web UI, when available.
     /// </summary>
     public Uri? SourceUrl { get; init; }
+
+    /// <summary>
+    /// An opaque value that changes whenever the content changes, such as a Git blob ID, when available. Used to validate
+    /// cached content in the browser.
+    /// </summary>
+    public string? Version { get; init; }
 }
