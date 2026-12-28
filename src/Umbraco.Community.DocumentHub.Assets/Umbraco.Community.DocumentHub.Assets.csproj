@@ -2,8 +2,11 @@
 
   <PropertyGroup>
     <PackageId>Umbraco.Community.DocumentHub.Assets</PackageId>
+    <!-- Not listed separately on the Umbraco Marketplace: it is installed through Umbraco.Community.DocumentHub. -->
+    <PackageTags>umbraco umbraco-cms backoffice</PackageTags>
     <RootNamespace>Umbraco.Community.DocumentHub.Assets</RootNamespace>
-    <Description>Static backoffice assets for Umbraco.Community.DocumentHub.</Description>
+    <Title>Umbraco Community DocumentHub Assets</Title>
+    <Description>Static backoffice assets for Umbraco.Community.DocumentHub. Install Umbraco.Community.DocumentHub instead; it references this package.</Description>
     <IsPackable>true</IsPackable>
     <StaticWebAssetBasePath>App_Plugins/DocumentHub</StaticWebAssetBasePath>
   </PropertyGroup>
