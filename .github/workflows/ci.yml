@@ -1,0 +1,64 @@
+name: Build and test
+
+# Builds the solution (package, tests and the example site of this branch's Umbraco major) and runs the client and
+# server tests, for pull requests and pushes to the release branches. Same file on every branch.
+
+on:
+  pull_request:
+    branches: [main, 'v[0-9]+']
+  push:
+    branches: [main, 'v[0-9]+']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Read build info
+        id: info
+        run: bash .github/scripts/read-build-info.sh
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ steps.info.outputs.dotnet-version }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+          cache: npm
+          cache-dependency-path: src/Umbraco.Community.DocumentHub.Client/package-lock.json
+
+      - name: Install client dependencies
+        working-directory: src/Umbraco.Community.DocumentHub.Client
+        run: npm ci
+
+      - name: Test client
+        working-directory: src/Umbraco.Community.DocumentHub.Client
+        run: npm test
+
+      - name: Restore
+        run: dotnet restore Umbraco.Community.DocumentHub.slnx
+
+      - name: Build
+        run: dotnet build Umbraco.Community.DocumentHub.slnx --configuration Release --no-restore
+
+      - name: Test
+        run: >
+          dotnet test ./tests/Umbraco.Community.DocumentHub.Tests/Umbraco.Community.DocumentHub.Tests.csproj
+          --configuration Release --no-build
