@@ -18,10 +18,15 @@ internal sealed class FakeHttpMessageHandler(Func<HttpRequestMessage, HttpRespon
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        Requests.Add(request);
-        HttpResponseMessage response = respond(request);
-        Responses.Add(response);
-        return Task.FromResult(response);
+
+        // Sources can send requests in parallel.
+        lock (Requests)
+        {
+            Requests.Add(request);
+            HttpResponseMessage response = respond(request);
+            Responses.Add(response);
+            return Task.FromResult(response);
+        }
     }
 }
 
