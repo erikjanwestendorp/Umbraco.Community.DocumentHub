@@ -6,7 +6,7 @@ namespace Umbraco.Community.DocumentHub.Api;
 public static class DocumentHubApi
 {
     /// <summary>
-    /// The name of the API and of its OpenAPI (Swagger) document.
+    /// The name of the API and of its OpenAPI document.
     /// </summary>
     public const string Name = "documenthub";
 
