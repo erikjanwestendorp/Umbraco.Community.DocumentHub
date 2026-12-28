@@ -2,8 +2,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
-using Swashbuckle.AspNetCore.SwaggerGen;
-using Umbraco.Cms.Api.Common.OpenApi;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Community.DocumentHub.Api.Filters;
 using Umbraco.Community.DocumentHub.Api.OpenApi;
@@ -42,8 +40,7 @@ public static class UmbracoBuilderExtensions
 
         // Management API
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IPostConfigureOptions<AuthorizationOptions>, DocumentHubAuthorizationOptions>());
-        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IConfigureOptions<SwaggerGenOptions>, DocumentHubSwaggerGenOptions>());
-        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IOperationIdHandler, DocumentHubOperationIdHandler>());
+        builder.AddDocumentHubOpenApi();
         builder.Services.TryAddScoped<DocumentHubExceptionFilter>();
         builder.AddNotificationHandler<UmbracoApplicationStartingNotification, DocumentHubConfigurationLogger>();
 
