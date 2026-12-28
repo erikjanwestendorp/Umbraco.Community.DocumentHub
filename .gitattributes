@@ -11,3 +11,6 @@
 *.xlsx binary
 *.zip binary
 *.nupkg binary
+
+# Shell scripts run on Linux runners.
+*.sh text eol=lf

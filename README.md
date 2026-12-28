@@ -51,7 +51,7 @@ pipelines/
   publish.yml                                 Publish pipeline (placeholder)
 ```
 
-There is one example site per supported Umbraco major (`Site.17.x`, later `Site.18.x` and `Site.19.x`). Each example site references the local package project and pins its own exact Umbraco version in `examples/<site>/Directory.Packages.props`.
+Each branch has the example site of its Umbraco major (`Site.17.x` on `main`, `Site.18.x` on `v18`, `Site.19.x` on `v19`). The example site references the local package project and pins its own exact Umbraco version in `examples/<site>/Directory.Packages.props`.
 
 ### Backoffice client
 
@@ -316,6 +316,20 @@ Points to check for a newer Umbraco major:
 - Release notes from an Azure DevOps Git repository and local Markdown/PDF user guides were shown side by side as two tabs, with the same list, filter, sorting, viewers and document modal. Adding the second collection was configuration only.
 - The document modal opens on top of the DocumentHub modal; closing it returns to the same collection, page, filter and sort order. Relative Markdown links open the linked document in another modal.
 - Automated tests cover source resolution, collection isolation, path and ID validation, authorization of every endpoint, the Azure DevOps source (against a fake HTTP handler), caching, size limits, the error mapping and viewer selection. A test serves the same Markdown document from the file system and from Azure DevOps and checks that the API sees the same document.
+
+## Branches and releases
+
+Every Umbraco major has its own branch, and the package major follows the Umbraco major:
+
+| Branch | Umbraco | .NET | Package versions |
+|---|---|---|---|
+| `main` | 17 | 10 | `17.x.y` |
+| `v18` | 18 | 10 | `18.x.y` |
+| `v19` | 19 | 11 | `19.x.y` |
+
+- New work goes to `main` through a pull request and is then merged forward: `main` into `v18`, `v18` into `v19`. Only the version-specific files differ between the branches: the Umbraco ranges in `Directory.Packages.props`, the `TargetFramework` in `Directory.Build.props`, `@umbraco-cms/backoffice` in the client's `package.json`, the example site and the compatibility notes.
+- The workflows in `.github/workflows` are the same on every branch. They read the Umbraco major from the `Umbraco.Cms.Core` range and the .NET version from `TargetFramework`. `ci.yml` builds and tests every pull request and push to a release branch.
+- A release is a git tag; the version is not stored in the repository. Tag a commit of the branch of that major, for example `git tag 18.0.0-beta1 origin/v18` followed by `git push origin 18.0.0-beta1`. `nuget-publish.yml` then tests, packs and publishes both packages. A tag whose major does not match the branch is refused.
 
 ## Local development
 
