@@ -1,0 +1,20 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <!-- NuGet package metadata, shared by the packages in src. The version comes from the git tag (see .github/workflows/nuget-publish.yml). -->
+  <PropertyGroup>
+    <Authors>Erik-Jan Westendorp</Authors>
+    <Copyright>Copyright (c) 2026 Erik-Jan Westendorp</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/erikjanwestendorp/Umbraco.Community.DocumentHub</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/erikjanwestendorp/Umbraco.Community.DocumentHub</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>umbraco-marketplace umbraco umbraco-cms backoffice documentation documents markdown pdf azure-devops release-notes</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(IsPackable)' == 'true'">
+    <None Include="$(MSBuildThisFileDirectory)../README.md" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
+</Project>
