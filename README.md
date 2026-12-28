@@ -310,7 +310,7 @@ Points to check for a newer Umbraco major:
 
 - **Server:** the Management API attributes DocumentHub's controllers use (`BackOfficeRoute`, `MapToApi`, `JsonOptionsName`), the `BackOfficeAccess` authorization policy, the OpenAPI document registration (`AddBackOfficeOpenApiDocument`; Umbraco 18 replaced Swashbuckle with Microsoft.AspNetCore.OpenApi), and `IComposer`/`IUmbracoBuilder`.
 - **Backoffice:** the extension types `headerApp`, `modal`, `collection`, `collectionView`, `collectionTextFilter` and `repository`, and the elements and contexts DocumentHub builds on: `UmbHeaderAppButtonElement`, `UmbModalBaseElement`, `UmbCollectionDefaultElement`/`UmbDefaultCollectionContext`, `umb-table` (sorting with the `ordered` event), `UMB_INTERACTION_MEMORY_CONTEXT`, `umbHttpClient`/`tryExecute`, and the `marked` and `DOMPurify` instances the backoffice exports. In Umbraco 17 collection views are no longer routed, which is what makes the native collection work inside a modal; check that this still holds.
-- **Client build:** `@umbraco-cms/backoffice` in `src/Umbraco.Community.DocumentHub.Client/package.json` must match the major; the backoffice packages are external at runtime.
+- **Client build:** `@umbraco-cms/backoffice` in `src/Umbraco.Community.DocumentHub.Client/package.json` must match the major; the backoffice packages are external at runtime. The Node.js version is in `src/Umbraco.Community.DocumentHub.Client/.nvmrc` (the workflows read it).
 
 ### Proof of concept validation (Umbraco 17.9.0, December 2026)
 
@@ -328,7 +328,7 @@ Every Umbraco major has its own branch, and the package major follows the Umbrac
 | `v18` | 18 | 10 | `18.x.y` |
 | `v19` | 19 | 11 | `19.x.y` |
 
-- New work goes to `main` through a pull request and is then merged forward: `main` into `v18`, `v18` into `v19`. Only the version-specific files differ between the branches: the Umbraco ranges in `Directory.Packages.props`, the `TargetFramework` in `Directory.Build.props`, `@umbraco-cms/backoffice` in the client's `package.json`, the example site and the compatibility notes.
+- New work goes to `main` through a pull request and is then merged forward: `main` into `v18`, `v18` into `v19`. Only the version-specific files differ between the branches: the Umbraco ranges in `Directory.Packages.props`, the `TargetFramework` in `Directory.Build.props`, `@umbraco-cms/backoffice` in the client's `package.json` and the Node.js version in its `.nvmrc`, the example site and the compatibility notes.
 - The workflows in `.github/workflows` are the same on every branch. They read the Umbraco major from the `Umbraco.Cms.Core` range and the .NET version from `TargetFramework`. `ci.yml` builds and tests every pull request and push to a release branch.
 - A release is a git tag; the version is not stored in the repository. Tag a commit of the branch of that major, for example `git tag 18.0.0-beta1 origin/v18` followed by `git push origin 18.0.0-beta1`. `nuget-publish.yml` then tests, packs and publishes both packages. A tag whose major does not match the branch is refused.
 
