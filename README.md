@@ -1,6 +1,38 @@
 # Umbraco.Community.DocumentHub
 An extensible document hub for the Umbraco Backoffice. Bring release notes, user guides and documentation into Umbraco, regardless of their source or file format.
 
+## Getting started
+
+1. Add the `Umbraco.Community.DocumentHub` package to an Umbraco 17 site (it brings `Umbraco.Community.DocumentHub.Assets` along). The package is not published to NuGet yet; until then, reference `src/Umbraco.Community.DocumentHub` as a project, as the example site does.
+2. Configure one or more collections in `Umbraco:DocumentHub` (see [Configuration](#configuration)). DocumentHub registers itself through a composer; no code is needed.
+3. Put the documents where the collection's source reads them, for example a folder for the `fileSystem` source or a folder in a Git repository for the `azureDevOps` source.
+4. Log in to the backoffice: the DocumentHub button appears in the header, next to search.
+
+A typical setup has release notes from Azure DevOps next to user guides from the site itself. Both collections use the same list, the same viewers and the same document modal; only their configuration differs:
+
+```json
+"Collections": [
+  {
+    "Alias": "userGuides",
+    "Name": "User guides",
+    "Source": "fileSystem",
+    "Settings": { "Path": "Documentation/UserGuides", "IncludeSubdirectories": true },
+    "FileExtensions": [".md", ".pdf"]
+  },
+  {
+    "Alias": "releaseNotes",
+    "Name": "Release notes",
+    "Source": "azureDevOps",
+    "Settings": { "Organization": "my-organization", "Project": "my-project", "Repository": "my-repository", "Path": "/docs/release-notes" },
+    "FileExtensions": [".md"],
+    "SortBy": "Modified",
+    "SortDirection": "Descending"
+  }
+]
+```
+
+The example site only configures `userGuides`, so it runs without an Azure DevOps account. To try the second collection, add it to `appsettings.json` locally and set the token in user secrets, as described under [Azure DevOps source](#azure-devops-source-azuredevops).
+
 ## Repository structure
 
 ```text
@@ -127,7 +159,41 @@ On a server use an environment variable (`Umbraco__DocumentHub__Collections__1__
 
 ### Custom document sources
 
-Implement `IDocumentSource` and register it with `builder.AddDocumentSource<MySource>()` in a composer. Each source has a unique alias that collections refer to.
+A source lists the documents of a collection and returns the content of one document. It knows nothing about the backoffice: viewers only see the normalized metadata and the content, so a new source works with every viewer. Implement `IDocumentSource` and register it in a composer:
+
+```csharp
+using Umbraco.Cms.Core.Composing;
+using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Community.DocumentHub.DependencyInjection;
+using Umbraco.Community.DocumentHub.Sources;
+
+public sealed class WikiSourceComposer : IComposer
+{
+    public void Compose(IUmbracoBuilder builder) => builder.AddDocumentSource<WikiDocumentSource>();
+}
+
+public sealed class WikiDocumentSource : IDocumentSource
+{
+    public string Alias => "wiki";
+
+    public Task<IReadOnlyList<DocumentMetadata>> GetDocumentsAsync(DocumentSourceContext context, CancellationToken cancellationToken = default)
+    {
+        WikiSettings settings = context.GetSettings<WikiSettings>();
+        // List the documents and keep only those for which context.IsAllowedFileExtension(fileName) is true.
+        // Use DocumentMimeTypes.GetMimeType(fileName) for the MIME type.
+    }
+
+    public Task<DocumentContent?> GetContentAsync(DocumentSourceContext context, string documentId, CancellationToken cancellationToken = default)
+    {
+        // documentId is untrusted input: validate it, and return null when it is not a document of this collection.
+    }
+}
+```
+
+- The alias must be unique; collections refer to it in `Source`. The `Settings` of the collection are available through `context.Settings` or bound with `context.GetSettings<T>()`.
+- Sources are singletons and must be thread-safe. The list is cached by DocumentHub, so a source does not need its own cache.
+- Throw `DocumentSourceException` for expected failures (unreachable service, refused credentials); DocumentHub turns any exception into a 502 and logs it. Never put settings such as tokens in exception messages.
+- Return a seekable stream, or set `Size`, when you can: DocumentHub then checks `MaxFileSize` before sending anything and sends `Content-Length`.
 
 ## Management API
 
@@ -221,6 +287,35 @@ Markdown is rendered with GitHub-flavoured Markdown (headings, lists, tables, co
 #### PDF viewer
 
 The PDF is downloaded through the Management API and shown from a local blob URL by the browser's own PDF viewer, so the viewer never talks to the source and no security header is bypassed. The content must start with the PDF signature (`%PDF-`). When the browser has no built-in PDF viewer (`navigator.pdfViewerEnabled` is false), or cannot show it inline, the viewer offers a download instead.
+
+## Known limitations
+
+- **Search** filters on document name and file name only, not on the content of documents.
+- **Caching** is in memory and per server: in a load-balanced setup each server has its own cache, and a change can show up at different moments on different servers (at most `CacheDuration` apart).
+- **Access** is the same for every collection and every backoffice user that passes the `DocumentHub.Access` policy. There is no per-collection or per-user-group permission yet; register a stricter `DocumentHub.Access` policy to limit who can use DocumentHub at all.
+- **Azure DevOps:** only Git repositories (not TFVC), one branch per collection, authentication with a personal access token only (no managed identity or service principal yet). The size of a document is only known when it is opened, and a file that changes between listing and opening is served as it is when opened.
+- **Large documents:** a document above `MaxFileSize` cannot be opened or downloaded; the list still shows it, and opening or downloading it shows a "too large" message. Markdown above 1 MB is offered as a download instead of being rendered.
+- **Viewers:** Markdown, PDF and plain text. Other types (for example Word, or images as documents) can be downloaded, or shown by a viewer from another package. Viewer manifests do not support conditions.
+- **Localization:** English and Dutch.
+
+## Compatibility
+
+| Umbraco | Status |
+|---|---|
+| 17 | Developed and tested on 17.9.0 (.NET 10). The package accepts `[17.0.0, 18.0.0)`. |
+| 18, 19 | Not tested; no support is claimed. A `Site.18.x`/`Site.19.x` example and a test run are needed first. |
+
+Points to check for a newer Umbraco major:
+
+- **Server:** the Management API attributes DocumentHub's controllers use (`BackOfficeRoute`, `MapToApi`, `JsonOptionsName`), the `BackOfficeAccess` authorization policy, `IOperationIdHandler` and the Swagger document registration, and `IComposer`/`IUmbracoBuilder`.
+- **Backoffice:** the extension types `headerApp`, `modal`, `collection`, `collectionView`, `collectionTextFilter` and `repository`, and the elements and contexts DocumentHub builds on: `UmbHeaderAppButtonElement`, `UmbModalBaseElement`, `UmbCollectionDefaultElement`/`UmbDefaultCollectionContext`, `umb-table` (sorting with the `ordered` event), `UMB_INTERACTION_MEMORY_CONTEXT`, `umbHttpClient`/`tryExecute`, and the `marked` and `DOMPurify` instances the backoffice exports. In Umbraco 17 collection views are no longer routed, which is what makes the native collection work inside a modal; check that this still holds.
+- **Client build:** `@umbraco-cms/backoffice` in `src/Umbraco.Community.DocumentHub.Client/package.json` must match the major; the backoffice packages are external at runtime.
+
+### Proof of concept validation (Umbraco 17.9.0, December 2026)
+
+- Release notes from an Azure DevOps Git repository and local Markdown/PDF user guides were shown side by side as two tabs, with the same list, filter, sorting, viewers and document modal. Adding the second collection was configuration only.
+- The document modal opens on top of the DocumentHub modal; closing it returns to the same collection, page, filter and sort order. Relative Markdown links open the linked document in another modal.
+- Automated tests cover source resolution, collection isolation, path and ID validation, authorization of every endpoint, the Azure DevOps source (against a fake HTTP handler), caching, size limits, the error mapping and viewer selection. A test serves the same Markdown document from the file system and from Azure DevOps and checks that the API sees the same document.
 
 ## Local development
 
