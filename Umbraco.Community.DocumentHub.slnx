@@ -1,6 +1,6 @@
 <Solution>
   <Folder Name="/examples/">
-    <Project Path="examples/Umbraco.Community.DocumentHub.Site.18.x/Umbraco.Community.DocumentHub.Site.18.x.csproj" />
+    <Project Path="examples/Umbraco.Community.DocumentHub.Site.19.x/Umbraco.Community.DocumentHub.Site.19.x.csproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Umbraco.Community.DocumentHub.Assets/Umbraco.Community.DocumentHub.Assets.csproj" />

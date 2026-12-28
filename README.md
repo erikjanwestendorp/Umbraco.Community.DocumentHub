@@ -3,7 +3,7 @@ An extensible document hub for the Umbraco Backoffice. Bring release notes, user
 
 ## Getting started
 
-1. Add the `Umbraco.Community.DocumentHub` package to an Umbraco 18 site (it brings `Umbraco.Community.DocumentHub.Assets` along). The package is not published to NuGet yet; until then, reference `src/Umbraco.Community.DocumentHub` as a project, as the example site does.
+1. Add the `Umbraco.Community.DocumentHub` package to an Umbraco 19 site (it brings `Umbraco.Community.DocumentHub.Assets` along). The package is not published to NuGet yet; until then, reference `src/Umbraco.Community.DocumentHub` as a project, as the example site does.
 2. Configure one or more collections in `Umbraco:DocumentHub` (see [Configuration](#configuration)). DocumentHub registers itself through a composer; no code is needed.
 3. Put the documents where the collection's source reads them, for example a folder for the `fileSystem` source or a folder in a Git repository for the `azureDevOps` source.
 4. Log in to the backoffice: the DocumentHub button appears in the header, next to search.
@@ -46,7 +46,7 @@ src/
 tests/
   Umbraco.Community.DocumentHub.Tests/        NUnit tests
 examples/
-  Umbraco.Community.DocumentHub.Site.18.x/    Umbraco 18 example site
+  Umbraco.Community.DocumentHub.Site.19.x/    Umbraco 19 example site
 pipelines/
   publish.yml                                 Publish pipeline (placeholder)
 ```
@@ -148,7 +148,7 @@ Serves documents from a directory in an Azure DevOps Git repository. Documents a
 Keep the token out of `appsettings.json`. Locally, store it in user secrets (the example site has a `UserSecretsId`); the index is the position of the collection in `Collections`:
 
 ```sh
-dotnet user-secrets set "Umbraco:DocumentHub:Collections:1:Settings:PersonalAccessToken" "<token>" --project examples/Umbraco.Community.DocumentHub.Site.18.x
+dotnet user-secrets set "Umbraco:DocumentHub:Collections:1:Settings:PersonalAccessToken" "<token>" --project examples/Umbraco.Community.DocumentHub.Site.19.x
 ```
 
 On a server use an environment variable (`Umbraco__DocumentHub__Collections__1__Settings__PersonalAccessToken`) or Azure Key Vault.
@@ -303,14 +303,14 @@ The PDF is downloaded through the Management API and shown from a local blob URL
 | Umbraco | Status |
 |---|---|
 | 17 | Package versions `17.x` from the `main` branch, tested on 17.9.0 (.NET 10). |
-| 18 | Package versions `18.x` from this branch (`v18`), tested on 18.4.0 (.NET 10). The package accepts `[18.0.0, 19.0.0)`. |
-| 19 | Package versions `19.x` from the `v19` branch. |
+| 18 | Package versions `18.x` from the `v18` branch, tested on 18.4.0 (.NET 10). |
+| 19 | Package versions `19.x` from this branch (`v19`), tested on 19.0.0 (.NET 11). The package accepts `[19.0.0, 20.0.0)`. |
 
 Points to check for a newer Umbraco major:
 
 - **Server:** the Management API attributes DocumentHub's controllers use (`BackOfficeRoute`, `MapToApi`, `JsonOptionsName`), the `BackOfficeAccess` authorization policy, the OpenAPI document registration (`AddBackOfficeOpenApiDocument`; Umbraco 18 replaced Swashbuckle with Microsoft.AspNetCore.OpenApi), and `IComposer`/`IUmbracoBuilder`.
 - **Backoffice:** the extension types `headerApp`, `modal`, `collection`, `collectionView`, `collectionTextFilter` and `repository`, and the elements and contexts DocumentHub builds on: `UmbHeaderAppButtonElement`, `UmbModalBaseElement`, `UmbCollectionDefaultElement`/`UmbDefaultCollectionContext`, `umb-table` (sorting with the `ordered` event), `UMB_INTERACTION_MEMORY_CONTEXT`, `umbHttpClient`/`tryExecute`, and the `marked` and `DOMPurify` instances the backoffice exports. In Umbraco 17 collection views are no longer routed, which is what makes the native collection work inside a modal; check that this still holds.
-- **Client build:** `@umbraco-cms/backoffice` in `src/Umbraco.Community.DocumentHub.Client/package.json` must match the major; the backoffice packages are external at runtime.
+- **Client build:** `@umbraco-cms/backoffice` in `src/Umbraco.Community.DocumentHub.Client/package.json` must match the major; the backoffice packages are external at runtime. The Node.js version is in `src/Umbraco.Community.DocumentHub.Client/.nvmrc` (the workflows read it); `@umbraco-cms/backoffice` 19 needs Node.js 24.13 or later.
 
 ### Proof of concept validation (Umbraco 17.9.0, December 2026)
 
@@ -328,16 +328,16 @@ Every Umbraco major has its own branch, and the package major follows the Umbrac
 | `v18` | 18 | 10 | `18.x.y` |
 | `v19` | 19 | 11 | `19.x.y` |
 
-- New work goes to `main` through a pull request and is then merged forward: `main` into `v18`, `v18` into `v19`. Only the version-specific files differ between the branches: the Umbraco ranges in `Directory.Packages.props`, the `TargetFramework` in `Directory.Build.props`, `@umbraco-cms/backoffice` in the client's `package.json`, the example site and the compatibility notes.
+- New work goes to `main` through a pull request and is then merged forward: `main` into `v18`, `v18` into `v19`. Only the version-specific files differ between the branches: the Umbraco ranges in `Directory.Packages.props`, the `TargetFramework` in `Directory.Build.props`, `@umbraco-cms/backoffice` in the client's `package.json` and the Node.js version in its `.nvmrc`, the example site and the compatibility notes.
 - The workflows in `.github/workflows` are the same on every branch. They read the Umbraco major from the `Umbraco.Cms.Core` range and the .NET version from `TargetFramework`. `ci.yml` builds and tests every pull request and push to a release branch.
 - A release is a git tag; the version is not stored in the repository. Tag a commit of the branch of that major, for example `git tag 18.0.0-beta1 origin/v18` followed by `git push origin 18.0.0-beta1`. `nuget-publish.yml` then tests, packs and publishes both packages. A tag whose major does not match the branch is refused.
 
 ## Local development
 
-Run the Umbraco 18 example site:
+Run the Umbraco 19 example site:
 
 ```sh
-dotnet run --project examples/Umbraco.Community.DocumentHub.Site.18.x/Umbraco.Community.DocumentHub.Site.18.x.csproj
+dotnet run --project examples/Umbraco.Community.DocumentHub.Site.19.x/Umbraco.Community.DocumentHub.Site.19.x.csproj
 ```
 
 On the first run Umbraco installs itself unattended on a local SQLite database (`umbraco/Data/Umbraco.sqlite.db`, ignored by git). Log in to the backoffice with:
