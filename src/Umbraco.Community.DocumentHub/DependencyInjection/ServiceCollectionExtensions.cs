@@ -35,6 +35,7 @@ public static class ServiceCollectionExtensions
         // Options are validated when first used, not on start-up: a configuration error must not take the whole site down.
         services.AddOptions<DocumentHubOptions>()
             .Bind(configuration.GetSection(Constants.ConfigurationSection));
+        services.AddSingleton<IPostConfigureOptions<DocumentHubOptions>>(new SettingReferenceResolver(configuration));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<DocumentHubOptions>, DocumentHubOptionsValidator>());
 
         services.TryAddSingleton<IDocumentSourceRegistry, DocumentSourceRegistry>();

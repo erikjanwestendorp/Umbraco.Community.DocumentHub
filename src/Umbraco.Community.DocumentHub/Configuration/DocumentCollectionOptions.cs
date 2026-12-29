@@ -21,7 +21,9 @@ public sealed class DocumentCollectionOptions
     public string Source { get; set; } = string.Empty;
 
     /// <summary>
-    /// Source-specific settings, such as a path or repository. Keys are case-insensitive.
+    /// Source-specific settings, such as a path or repository. Keys are case-insensitive. A value that starts with
+    /// <c>$</c> refers to another configuration key, such as <c>$DocumentHub:Secrets:Token</c>; write <c>$$</c> for a
+    /// value that really starts with <c>$</c>.
     /// </summary>
     /// <remarks>
     /// Do not store credentials in appsettings.json: supply them through environment variables, user secrets or Azure Key Vault.
@@ -48,4 +50,7 @@ public sealed class DocumentCollectionOptions
     /// <see cref="DocumentHubOptions.MaxFileSize"/>.
     /// </summary>
     public long? MaxFileSize { get; set; }
+
+    /// <summary>The settings whose reference could not be resolved, with the configuration key they refer to.</summary>
+    internal Dictionary<string, string> UnresolvedReferences { get; } = new(StringComparer.OrdinalIgnoreCase);
 }
