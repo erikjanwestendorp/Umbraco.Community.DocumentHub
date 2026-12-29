@@ -44,6 +44,11 @@ public sealed class DocumentSourceContext
     public IReadOnlySet<string> FileExtensions { get; }
 
     /// <summary>
+    /// The field the collection is sorted on by default. A source can use it to skip metadata that is expensive to read.
+    /// </summary>
+    public DocumentSortField SortBy { get; init; } = DocumentSortField.Name;
+
+    /// <summary>
     /// Creates a context from configured collection options.
     /// </summary>
     /// <param name="collection">The collection options.</param>
@@ -51,7 +56,7 @@ public sealed class DocumentSourceContext
     public static DocumentSourceContext From(DocumentCollectionOptions collection)
     {
         ArgumentNullException.ThrowIfNull(collection);
-        return new DocumentSourceContext(collection.Alias, collection.Settings, collection.FileExtensions);
+        return new DocumentSourceContext(collection.Alias, collection.Settings, collection.FileExtensions) { SortBy = collection.SortBy };
     }
 
     /// <summary>

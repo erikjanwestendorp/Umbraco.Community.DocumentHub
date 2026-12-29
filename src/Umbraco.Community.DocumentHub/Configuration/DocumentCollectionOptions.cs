@@ -16,7 +16,7 @@ public sealed class DocumentCollectionOptions
     public string Name { get; set; } = string.Empty;
 
     /// <summary>
-    /// The alias of the document source, for example <c>fileSystem</c> or <c>azureDevOps</c>.
+    /// The alias of the document source, for example <c>fileSystem</c>, <c>azureDevOps</c> or <c>gitHub</c>.
     /// </summary>
     public string Source { get; set; } = string.Empty;
 

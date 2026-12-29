@@ -5,7 +5,7 @@ An extensible document hub for the Umbraco Backoffice. Bring release notes, user
 
 1. Add the `Umbraco.Community.DocumentHub` package to an Umbraco 19 site (it brings `Umbraco.Community.DocumentHub.Assets` along). The package is not published to NuGet yet; until then, reference `src/Umbraco.Community.DocumentHub` as a project, as the example site does.
 2. Configure one or more collections in `Umbraco:DocumentHub` (see [Configuration](#configuration)). DocumentHub registers itself through a composer; no code is needed.
-3. Put the documents where the collection's source reads them, for example a folder for the `fileSystem` source or a folder in a Git repository for the `azureDevOps` source.
+3. Put the documents where the collection's source reads them, for example a folder for the `fileSystem` source or a folder in a Git repository for the `azureDevOps` and `gitHub` sources.
 4. Log in to the backoffice: the DocumentHub button appears in the header, next to search.
 
 A typical setup has release notes from Azure DevOps next to user guides from the site itself. Both collections use the same list, the same viewers and the same document modal; only their configuration differs:
@@ -98,7 +98,7 @@ DocumentHub is configured in the `Umbraco:DocumentHub` section of appsettings. T
 
 ### Caching and security
 
-- **Caching.** The document list of each collection is kept in memory for `CacheDuration`; filtering and sorting run on every request. Entries are keyed by collection and by a hash of the collection's source configuration (source, settings, file extensions), so a configuration change is picked up at once and no setting (such as a token) is stored in a key. All users with access get the same list: sources do not receive the user, so there is no per-user scope. Concurrent requests share one source call; failures are not cached. The cache is per server: in a load-balanced setup each server has its own. Document content is not cached on the server; the browser revalidates it with `ETag` and `Last-Modified`.
+- **Caching.** The document list of each collection is kept in memory for `CacheDuration`; filtering and sorting run on every request. Entries are keyed by collection and by a hash of the collection's source configuration (source, settings, file extensions, default sort field), so a configuration change is picked up at once and no setting (such as a token) is stored in a key. All users with access get the same list: sources do not receive the user, so there is no per-user scope. Concurrent requests share one source call; failures are not cached. The cache is per server: in a load-balanced setup each server has its own. Document content is not cached on the server; the browser revalidates it with `ETag` and `Last-Modified`.
 - **Access.** Every endpoint requires the `DocumentHub.Access` policy, which by default is Umbraco's backoffice access policy; other requests get 401. A document ID is only resolved within the collection in the URL, so a document of another collection gives 404.
 - **Files.** Only the configured extensions are listed and served. The file system source rejects absolute paths, traversal, hidden files and links that leave the root. Documents above `MaxFileSize` give 413; for sources that cannot tell the size up front, the response is cut off at the limit.
 - **Failures.** Source failures (including unexpected errors such as network errors) give 502 with a generic message; the details are logged. DocumentHub never logs or returns collection settings. Document content is served with `nosniff` and a sandboxing `Content-Security-Policy`.
@@ -157,6 +157,51 @@ On a server use an environment variable (`Umbraco__DocumentHub__Collections__1__
 - **Modified** is the date of the last commit that changed the file. The size is only known when a document is opened. **Open source** links to the file in the Azure DevOps web UI.
 - A refused token (401, 403, or Azure DevOps' sign-in page) and other upstream failures show the collection's error state and are logged without the token. Requests time out after 30 seconds.
 
+### GitHub source (`gitHub`)
+
+Serves documents from a directory in a public or private GitHub repository. Documents are read through the GitHub REST API when they are requested (and cached for `CacheDuration`).
+
+| Setting | Description |
+|---|---|
+| `Owner`, `Repository` | The user or organization that owns the repository, and its name. Required. |
+| `Branch` | The branch to read. Defaults to the repository's default branch. |
+| `Path` | The directory, such as `/docs/release-notes` (case-sensitive). Defaults to the repository root. |
+| `IncludeSubdirectories` | `true` to include documents in subdirectories; their IDs keep the relative path. Default `false`. |
+| `PersonalAccessToken` | Required for private repositories, recommended for public ones (see [Rate limits](#github-rate-limits)). |
+| `BaseUrl` | The API URL of GitHub Enterprise Server, such as `https://github.example.com/api/v3`. Defaults to `https://api.github.com`. Must use HTTPS. |
+
+```json
+{
+  "Alias": "releaseNotes",
+  "Name": "Release notes",
+  "Source": "gitHub",
+  "Settings": {
+    "Owner": "my-org",
+    "Repository": "docs",
+    "Branch": "main",
+    "Path": "/docs/release-notes"
+  },
+  "FileExtensions": [".md"],
+  "SortBy": "Modified",
+  "SortDirection": "Descending"
+}
+```
+
+**Token.** Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens) that is limited to the repository, with only the **Contents: Read-only** permission. A classic token with the `repo` scope also works, but gives write access to all your repositories; use it only when a fine-grained token is not possible. Keep the token out of `appsettings.json`: store it in the same way as the [Azure DevOps token](#azure-devops-source-azuredevops), under `Settings:PersonalAccessToken` of the collection.
+
+- The token is sent only to `BaseUrl`, over HTTPS, as a bearer token. Redirects are not followed, so a renamed repository shows an error until its settings are updated.
+- The list and the documents opened from it come from the same commit. **Open source** links to the file on GitHub (for Enterprise Server, on the host of `BaseUrl`).
+- A missing, expired or wrong token gives 401, or 404 for a private repository. This and other failures show the collection's error state and are logged without the token. Requests time out after 30 seconds.
+- GitHub returns an incomplete file list for very large repositories (more than 100,000 files). DocumentHub then lists what it got and logs a warning.
+
+#### GitHub rate limits
+
+Without a token GitHub allows 60 requests an hour per IP address, shared with everything else on the same server or hosting platform. With a token this is 5,000 an hour. Use a token for public repositories too, unless you only have a small site to try out.
+
+- Reading a list costs one request, and opening a document one more. An unchanged list is revalidated with its `ETag`, which does not count against the limit when a token is used.
+- **Modified** is the date of the last commit that changed the file. GitHub needs a request per file for it, so the dates are only read when the collection's configured `SortBy` is `Modified`; otherwise the column stays empty. The dates are kept in memory and read again only for changed files. The first list of a large collection therefore takes longer, and can use up the limit when there is no token.
+- When the limit is reached, DocumentHub keeps showing the last list and logs a warning with the time the limit resets. Dates that could not be read stay empty until the list is read again. Without an earlier list, and for opening documents, the error state is shown.
+
 ### Custom document sources
 
 A source lists the documents of a collection and returns the content of one document. It knows nothing about the backoffice: viewers only see the normalized metadata and the content, so a new source works with every viewer. Implement `IDocumentSource` and register it in a composer:
@@ -190,7 +235,7 @@ public sealed class WikiDocumentSource : IDocumentSource
 }
 ```
 
-- The alias must be unique; collections refer to it in `Source`. The `Settings` of the collection are available through `context.Settings` or bound with `context.GetSettings<T>()`.
+- The alias must be unique; collections refer to it in `Source`. The `Settings` of the collection are available through `context.Settings` or bound with `context.GetSettings<T>()`. `context.SortBy` is the configured sort field, so a source can skip dates that are expensive to read.
 - Sources are singletons and must be thread-safe. The list is cached by DocumentHub, so a source does not need its own cache.
 - Throw `DocumentSourceException` for expected failures (unreachable service, refused credentials); DocumentHub turns any exception into a 502 and logs it. Never put settings such as tokens in exception messages.
 - Return a seekable stream, or set `Size`, when you can: DocumentHub then checks `MaxFileSize` before sending anything and sends `Content-Length`.
@@ -294,6 +339,7 @@ The PDF is downloaded through the Management API and shown from a local blob URL
 - **Caching** is in memory and per server: in a load-balanced setup each server has its own cache, and a change can show up at different moments on different servers (at most `CacheDuration` apart).
 - **Access** is the same for every collection and every backoffice user that passes the `DocumentHub.Access` policy. There is no per-collection or per-user-group permission yet; register a stricter `DocumentHub.Access` policy to limit who can use DocumentHub at all.
 - **Azure DevOps:** only Git repositories (not TFVC), one branch per collection, authentication with a personal access token only (no managed identity or service principal yet). The size of a document is only known when it is opened, and a file that changes between listing and opening is served as it is when opened.
+- **GitHub:** one branch per collection, authentication with a personal access token only (no GitHub App yet). Modified dates are only available when the collection is sorted on `Modified` by default.
 - **Large documents:** a document above `MaxFileSize` cannot be opened or downloaded; the list still shows it, and opening or downloading it shows a "too large" message. Markdown above 1 MB is offered as a download instead of being rendered.
 - **Viewers:** Markdown, PDF and plain text. Other types (for example Word, or images as documents) can be downloaded, or shown by a viewer from another package. Viewer manifests do not support conditions.
 - **Localization:** English and Dutch.
