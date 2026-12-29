@@ -91,10 +91,35 @@ DocumentHub is configured in the `Umbraco:DocumentHub` section of appsettings. T
 | `Collections[].Alias` | Unique (case-insensitive) alias: letters, digits, `-`, `_`, starting with a letter. |
 | `Collections[].Name` | Name shown to users. |
 | `Collections[].Source` | Alias of a registered document source. |
-| `Collections[].Settings` | Source-specific settings. Never put credentials in `appsettings.json`: use environment variables, user secrets or Azure Key Vault. |
+| `Collections[].Settings` | Source-specific settings. A value can refer to another configuration key; never put credentials in `appsettings.json` (see [Secrets](#secrets)). |
 | `Collections[].FileExtensions` | Allowed extensions, at least one, such as `.md`. |
 | `Collections[].MaxFileSize` | Optional: overrides `MaxFileSize` for this collection. |
 | `Collections[].SortBy`, `SortDirection` | Default sorting: `Name`, `FileName`, `Size` or `Modified`; `Ascending` or `Descending`. Documents without a value for the sort field (e.g. no modified date) always come last; ties are ordered by name and then ID. |
+
+### Secrets
+
+Never put a credential, such as a token, in `appsettings.json`. Refer to another configuration key instead: a value in `Settings` that starts with `$` is replaced by the value of that key. This works for every setting of every source, custom sources included.
+
+```json
+"Settings": {
+  "Owner": "my-org",
+  "Repository": "docs",
+  "PersonalAccessToken": "$DocumentHub:Secrets:ReleaseNotesToken"
+}
+```
+
+Then supply `DocumentHub:Secrets:ReleaseNotesToken` through any configuration provider. You can choose the key yourself:
+
+| Where | How |
+|---|---|
+| Locally | User secrets, in the folder of the site: `dotnet user-secrets set "DocumentHub:Secrets:ReleaseNotesToken" "<token>"` |
+| Server | The environment variable `DocumentHub__Secrets__ReleaseNotesToken` |
+| Umbraco Cloud | A secret named `DocumentHub__Secrets__ReleaseNotesToken`. Cloud refuses names that start with the reserved word `Umbraco`, so a secret cannot be set directly on `Umbraco:DocumentHub:...`. |
+| Azure Key Vault | A secret named `DocumentHub--Secrets--ReleaseNotesToken`, when the site reads its configuration from Key Vault |
+
+- Write `$$` for a value that really starts with `$`: `$$docs` becomes `$docs`.
+- When the key is missing or empty, the DocumentHub configuration is invalid: the log names the setting and the key, and DocumentHub shows an error until it is fixed. The site itself keeps running. Values are never logged.
+- A changed value is used as soon as the configuration provider reloads it. Environment variables are only read when the site starts.
 
 ### Caching and security
 
@@ -145,13 +170,13 @@ Serves documents from a directory in an Azure DevOps Git repository. Documents a
 }
 ```
 
-Keep the token out of `appsettings.json`. Locally, store it in user secrets (the example site has a `UserSecretsId`); the index is the position of the collection in `Collections`:
+Keep the token out of `appsettings.json`: refer to another configuration key, as described under [Secrets](#secrets), or set the setting itself outside `appsettings.json`. For the latter, locally, store it in user secrets (the example site has a `UserSecretsId`); the index is the position of the collection in `Collections`:
 
 ```sh
 dotnet user-secrets set "Umbraco:DocumentHub:Collections:1:Settings:PersonalAccessToken" "<token>" --project examples/Umbraco.Community.DocumentHub.Site.18.x
 ```
 
-On a server use an environment variable (`Umbraco__DocumentHub__Collections__1__Settings__PersonalAccessToken`) or Azure Key Vault.
+On a server use an environment variable (`Umbraco__DocumentHub__Collections__1__Settings__PersonalAccessToken`) or Azure Key Vault. This key changes with the position of the collection, and cannot be used on Umbraco Cloud.
 
 - The token is sent only to `BaseUrl`, over HTTPS, as basic authentication. Redirects are not followed, so it never goes anywhere else.
 - **Modified** is the date of the last commit that changed the file. The size is only known when a document is opened. **Open source** links to the file in the Azure DevOps web UI.
@@ -187,7 +212,7 @@ Serves documents from a directory in a public or private GitHub repository. Docu
 }
 ```
 
-**Token.** Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens) that is limited to the repository, with only the **Contents: Read-only** permission. A classic token with the `repo` scope also works, but gives write access to all your repositories; use it only when a fine-grained token is not possible. Keep the token out of `appsettings.json`: store it in the same way as the [Azure DevOps token](#azure-devops-source-azuredevops), under `Settings:PersonalAccessToken` of the collection.
+**Token.** Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens) that is limited to the repository, with only the **Contents: Read-only** permission. A classic token with the `repo` scope also works, but gives write access to all your repositories; use it only when a fine-grained token is not possible. Keep the token out of `appsettings.json`: refer to it as described under [Secrets](#secrets).
 
 - The token is sent only to `BaseUrl`, over HTTPS, as a bearer token. Redirects are not followed, so a renamed repository shows an error until its settings are updated.
 - The list and the documents opened from it come from the same commit. **Open source** links to the file on GitHub (for Enterprise Server, on the host of `BaseUrl`).
