@@ -81,7 +81,7 @@ public sealed class AzureDevOpsDocumentSource : IDocumentSource
         ArgumentNullException.ThrowIfNull(context);
         Repository repository = Repository.From(context);
 
-        if (!Repository.IsValidDocumentId(documentId, repository.IncludeSubdirectories) || !context.IsAllowedFileExtension(documentId))
+        if (!RepositoryPath.IsValidDocumentId(documentId, repository.IncludeSubdirectories) || !context.IsAllowedFileExtension(documentId))
         {
             return null;
         }
@@ -127,7 +127,7 @@ public sealed class AzureDevOpsDocumentSource : IDocumentSource
             EnsureSuccess(blobResponse, repository, context);
             Stream stream = await blobResponse.Content.ReadAsStreamAsync(cancellationToken);
             DocumentMetadata metadata = CreateMetadata(repository, documentId, item, blobResponse.Content.Headers.ContentLength);
-            return new DocumentContent(metadata, new ResponseStream(stream, blobResponse));
+            return new DocumentContent(metadata, new HttpResponseStream(stream, blobResponse));
         }
         catch
         {
@@ -249,7 +249,7 @@ public sealed class AzureDevOpsDocumentSource : IDocumentSource
                 _project = Required(settings.Project, nameof(settings.Project)),
                 _repository = Required(settings.Repository, nameof(settings.Repository)),
                 _branch = string.IsNullOrWhiteSpace(settings.Branch) ? null : settings.Branch.Trim(),
-                Root = NormalizeRoot(settings.Path)
+                Root = RepositoryPath.NormalizeRoot(settings.Path)
                     ?? throw new DocumentSourceException($"Collection '{context.CollectionAlias}' has an invalid Settings:Path: use a directory such as /docs."),
                 IncludeSubdirectories = settings.IncludeSubdirectories,
                 PersonalAccessToken = string.IsNullOrWhiteSpace(settings.PersonalAccessToken) ? null : settings.PersonalAccessToken.Trim(),
@@ -287,80 +287,7 @@ public sealed class AzureDevOpsDocumentSource : IDocumentSource
             }
 
             string documentId = repositoryPath[prefix.Length..];
-            return IsValidDocumentId(documentId, IncludeSubdirectories) ? documentId : null;
-        }
-
-        public static bool IsValidDocumentId(string? documentId, bool includeSubdirectories)
-        {
-            if (string.IsNullOrWhiteSpace(documentId) || documentId.Contains('\\') || documentId.Any(char.IsControl))
-            {
-                return false;
-            }
-
-            string[] segments = documentId.Split('/');
-            return (includeSubdirectories || segments.Length == 1)
-                && segments.All(segment => segment.Length > 0 && !segment.StartsWith('.') && segment == segment.Trim());
-        }
-
-        /// <summary>Normalizes the configured directory to <c>/</c> or <c>/a/b</c>; <c>null</c> when it is unsafe.</summary>
-        internal static string? NormalizeRoot(string? path)
-        {
-            string trimmed = (path ?? string.Empty).Trim().Trim('/');
-            if (trimmed.Length == 0)
-            {
-                return "/";
-            }
-
-            return IsValidDocumentId(trimmed, includeSubdirectories: true) ? "/" + trimmed : null;
-        }
-    }
-
-    /// <summary>Disposes the HTTP response together with its content stream.</summary>
-    private sealed class ResponseStream(Stream inner, HttpResponseMessage response) : Stream
-    {
-        public override bool CanRead => inner.CanRead;
-
-        public override bool CanSeek => false;
-
-        public override bool CanWrite => false;
-
-        public override long Length => throw new NotSupportedException();
-
-        public override long Position
-        {
-            get => throw new NotSupportedException();
-            set => throw new NotSupportedException();
-        }
-
-        public override int Read(byte[] buffer, int offset, int count) => inner.Read(buffer, offset, count);
-
-        public override int Read(Span<byte> buffer) => inner.Read(buffer);
-
-        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
-            => inner.ReadAsync(buffer, cancellationToken);
-
-        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
-            => inner.ReadAsync(buffer, offset, count, cancellationToken);
-
-        public override void Flush()
-        {
-        }
-
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-
-        public override void SetLength(long value) => throw new NotSupportedException();
-
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing)
-            {
-                inner.Dispose();
-                response.Dispose();
-            }
-
-            base.Dispose(disposing);
+            return RepositoryPath.IsValidDocumentId(documentId, IncludeSubdirectories) ? documentId : null;
         }
     }
 

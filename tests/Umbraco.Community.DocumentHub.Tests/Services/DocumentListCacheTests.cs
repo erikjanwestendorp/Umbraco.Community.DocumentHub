@@ -100,6 +100,18 @@ public class DocumentListCacheTests
     }
 
     [Test]
+    public async Task ChangedDefaultSortField_LoadsAgain()
+    {
+        // Sources can leave out dates when a collection is not sorted on them.
+        DocumentCollectionOptions collection = Collection("guides");
+        await Load(collection);
+        collection.SortBy = DocumentSortField.Modified;
+        await Load(collection);
+
+        Assert.That(_loads, Is.EqualTo(2));
+    }
+
+    [Test]
     public async Task CancelledRequest_DoesNotCancelTheSharedLoad()
     {
         DocumentCollectionOptions collection = Collection("guides");

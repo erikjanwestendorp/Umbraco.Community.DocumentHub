@@ -4,7 +4,7 @@
     <PackageId>Umbraco.Community.DocumentHub</PackageId>
     <RootNamespace>Umbraco.Community.DocumentHub</RootNamespace>
     <Title>Umbraco Community DocumentHub</Title>
-    <Description>An extensible, read-only document hub for the Umbraco backoffice: release notes, user guides and other documentation from the file system, Azure DevOps or your own source, with Markdown and PDF viewers.</Description>
+    <Description>An extensible, read-only document hub for the Umbraco backoffice: release notes, user guides and other documentation from the file system, Azure DevOps, GitHub or your own source, with Markdown and PDF viewers.</Description>
     <IsPackable>true</IsPackable>
   </PropertyGroup>
 
