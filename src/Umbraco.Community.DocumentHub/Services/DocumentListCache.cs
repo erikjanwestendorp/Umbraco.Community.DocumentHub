@@ -11,8 +11,8 @@ namespace Umbraco.Community.DocumentHub.Services;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Entries are keyed by collection alias and a hash of the collection's source configuration (source alias, settings
-/// and file extensions), so a configuration change never serves a list read with the old configuration, and settings
+/// Entries are keyed by collection alias and a hash of the collection's source configuration (source alias, settings,
+/// file extensions and default sort field), so a configuration change never serves a list read with the old configuration, and settings
 /// such as tokens are never kept in a key.
 /// </para>
 /// <para>
@@ -63,7 +63,8 @@ internal sealed class DocumentListCache
     internal static string GetKey(DocumentCollectionOptions collection)
     {
         var fingerprint = new StringBuilder()
-            .Append(collection.Source.ToLowerInvariant()).Append('\n');
+            .Append(collection.Source.ToLowerInvariant()).Append('\n')
+            .Append(collection.SortBy).Append('\n');
 
         foreach ((string name, string? value) in collection.Settings.OrderBy(setting => setting.Key, StringComparer.OrdinalIgnoreCase))
         {
