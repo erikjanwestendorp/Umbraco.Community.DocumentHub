@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Umbraco.Community.DocumentHub.Configuration;
 using Umbraco.Community.DocumentHub.DependencyInjection;
+using Umbraco.Community.DocumentHub.Services;
 using Umbraco.Community.DocumentHub.Sources;
 using Umbraco.Community.DocumentHub.Tests.TestDoubles;
 
@@ -185,6 +186,85 @@ public class DocumentHubOptionsTests
     public void Validation_Succeeds_ForExampleConfiguration()
     {
         Assert.DoesNotThrow(() => _ = BuildServices(ExampleConfiguration).GetRequiredService<IOptions<DocumentHubOptions>>().Value);
+    }
+
+    [Test]
+    public void SettingReference_IsReplacedByTheValueOfTheKey_InEverySource()
+    {
+        DocumentHubOptions options = BuildServices(new(ExampleConfiguration)
+        {
+            ["Umbraco:DocumentHub:Collections:0:Settings:PersonalAccessToken"] = "$DocumentHub:Secrets:Token",
+            ["Umbraco:DocumentHub:Collections:1:Settings:Path"] = "$documenthub:guides",
+            ["DocumentHub:Secrets:Token"] = "$secret-token",
+            ["DocumentHub:Guides"] = "Documentation",
+        }).GetRequiredService<IOptions<DocumentHubOptions>>().Value;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(options.Collections[0].Settings["PersonalAccessToken"], Is.EqualTo("$secret-token"), "a resolved value is not a reference");
+            Assert.That(options.Collections[1].Settings["Path"], Is.EqualTo("Documentation"));
+        });
+    }
+
+    [TestCase("$$docs", "$docs")]
+    [TestCase("$$$docs", "$$docs")]
+    [TestCase("$$", "$")]
+    [TestCase("/docs", "/docs")]
+    [TestCase("/docs/$new", "/docs/$new")]
+    [TestCase("", "")]
+    public void SettingValue_ThatIsNoReference_IsKept_AndEscapesAreRemoved(string value, string expected)
+    {
+        DocumentHubOptions options = BuildServices(new(ExampleConfiguration) { ["Umbraco:DocumentHub:Collections:0:Settings:Path"] = value })
+            .GetRequiredService<IOptions<DocumentHubOptions>>().Value;
+
+        Assert.That(options.Collections[0].Settings["Path"], Is.EqualTo(expected));
+    }
+
+    [TestCase(null)]
+    [TestCase(" ")]
+    public void SettingReference_ToMissingOrEmptyKey_IsReported(string? value)
+    {
+        ServiceProvider services = BuildServices(new(ExampleConfiguration)
+        {
+            ["Umbraco:DocumentHub:Collections:0:Settings:PersonalAccessToken"] = "$DocumentHub:Secrets:Token",
+            ["Umbraco:DocumentHub:Collections:1:Settings:Path"] = "$",
+            ["DocumentHub:Secrets:Token"] = value,
+        });
+
+        var exception = Assert.Throws<OptionsValidationException>(() => _ = services.GetRequiredService<IOptions<DocumentHubOptions>>().Value);
+
+        Assert.That(exception!.Failures, Is.EquivalentTo(new[]
+        {
+            "Umbraco:DocumentHub:Collections:0:Settings:PersonalAccessToken refers to configuration key 'DocumentHub:Secrets:Token', which is missing or empty. Use '$$' for a value that starts with '$'.",
+            "Umbraco:DocumentHub:Collections:1:Settings:Path is '$' without a configuration key. Use '$' followed by a key, or '$$' for a value that starts with '$'.",
+        }));
+    }
+
+    [Test]
+    public void RotatedSecret_IsUsedAfterReload_AndChangesTheCacheKey_WithoutBeingInIt()
+    {
+        IConfigurationRoot configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>(ExampleConfiguration)
+        {
+            ["Umbraco:DocumentHub:Collections:0:Settings:PersonalAccessToken"] = "$DocumentHub:Secrets:Token",
+            ["DocumentHub:Secrets:Token"] = "first-token",
+        }).Build();
+        var services = new ServiceCollection();
+        services.AddDocumentHub(configuration);
+        services.AddDocumentSource<FileSystemFakeSource>().AddDocumentSource<AzureDevOpsFakeSource>();
+        var monitor = services.BuildServiceProvider().GetRequiredService<IOptionsMonitor<DocumentHubOptions>>();
+        string before = DocumentListCache.GetKey(monitor.CurrentValue.Collections[0]);
+
+        configuration["DocumentHub:Secrets:Token"] = "second-token";
+        configuration.Reload();
+
+        DocumentCollectionOptions collection = monitor.CurrentValue.Collections[0];
+        string after = DocumentListCache.GetKey(collection);
+        Assert.Multiple(() =>
+        {
+            Assert.That(collection.Settings["PersonalAccessToken"], Is.EqualTo("second-token"));
+            Assert.That(after, Is.Not.EqualTo(before));
+            Assert.That(before + after, Does.Not.Contain("-token"));
+        });
     }
 
     private static ServiceProvider BuildServices(Dictionary<string, string?> values)

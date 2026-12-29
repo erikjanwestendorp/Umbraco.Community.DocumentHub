@@ -5,7 +5,7 @@ using Umbraco.Community.DocumentHub.Sources;
 namespace Umbraco.Community.DocumentHub.Configuration;
 
 /// <summary>
-/// Validates <see cref="DocumentHubOptions"/>: required values, alias format, duplicate aliases, unknown sources and file extensions.
+/// Validates <see cref="DocumentHubOptions"/>: required values, alias format, duplicate aliases, unknown sources, setting references and file extensions.
 /// </summary>
 internal sealed partial class DocumentHubOptionsValidator : IValidateOptions<DocumentHubOptions>
 {
@@ -71,6 +71,14 @@ internal sealed partial class DocumentHubOptionsValidator : IValidateOptions<Doc
                     ? "no sources are registered"
                     : "registered sources: " + string.Join(", ", _sourceRegistry.Aliases.Order(StringComparer.OrdinalIgnoreCase));
                 failures.Add($"{path}:Source '{collection.Source}' is unknown ({known}).");
+            }
+
+            // Names the key only: neither the value of a setting nor that of the key is ever reported.
+            foreach ((string setting, string key) in collection.UnresolvedReferences)
+            {
+                failures.Add(string.IsNullOrWhiteSpace(key)
+                    ? $"{path}:Settings:{setting} is '$' without a configuration key. Use '$' followed by a key, or '$$' for a value that starts with '$'."
+                    : $"{path}:Settings:{setting} refers to configuration key '{key}', which is missing or empty. Use '$$' for a value that starts with '$'.");
             }
 
             if (collection.MaxFileSize <= 0)
