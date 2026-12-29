@@ -3,7 +3,7 @@ An extensible document hub for the Umbraco Backoffice. Bring release notes, user
 
 ## Getting started
 
-1. Add the `Umbraco.Community.DocumentHub` package to an Umbraco 17 site (it brings `Umbraco.Community.DocumentHub.Assets` along). The package is not published to NuGet yet; until then, reference `src/Umbraco.Community.DocumentHub` as a project, as the example site does.
+1. Add the `Umbraco.Community.DocumentHub` package to an Umbraco 17 site (it brings `Umbraco.Community.DocumentHub.Assets` along). Only prereleases are on NuGet for now, so give the version, and let its major match your Umbraco major: `dotnet add package Umbraco.Community.DocumentHub --version "17.0.0-*"` installs the latest prerelease for Umbraco 17.
 2. Configure one or more collections in `Umbraco:DocumentHub` (see [Configuration](#configuration)). DocumentHub registers itself through a composer; no code is needed.
 3. Put the documents where the collection's source reads them, for example a folder for the `fileSystem` source or a folder in a Git repository for the `azureDevOps` and `gitHub` sources.
 4. Log in to the backoffice: the DocumentHub button appears in the header, next to search.
@@ -348,8 +348,9 @@ The PDF is downloaded through the Management API and shown from a local blob URL
 
 | Umbraco | Status |
 |---|---|
-| 17 | Developed and tested on 17.9.0 (.NET 10). The package accepts `[17.0.0, 18.0.0)`. |
-| 18, 19 | Not tested; no support is claimed. A `Site.18.x`/`Site.19.x` example and a test run are needed first. |
+| 17 | Package versions `17.x` from this branch (`main`), tested on 17.9.0 (.NET 10). The package accepts `[17.0.0, 18.0.0)`. |
+| 18 | Package versions `18.x` from the `v18` branch. |
+| 19 | Package versions `19.x` from the `v19` branch. |
 
 Points to check for a newer Umbraco major:
 
