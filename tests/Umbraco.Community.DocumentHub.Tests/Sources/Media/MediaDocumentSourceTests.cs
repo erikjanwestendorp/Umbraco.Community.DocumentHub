@@ -1,10 +1,12 @@
 using System.Reflection;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Umbraco.Cms.Core.IO;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.PropertyEditors;
+using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Strings;
 using Umbraco.Community.DocumentHub.Sources;
@@ -175,12 +177,16 @@ public class MediaDocumentSourceTests
 
     private MediaDocumentSource Source()
     {
-        var fileManager = new MediaFileManager(
-            StorageFileSystem.Create(_storage),
-            Fake<IMediaPathScheme>.Create((method, _) => throw new NotSupportedException(method.Name)),
-            NullLogger<MediaFileManager>.Instance,
-            MediaTree.ShortStringHelper,
-            new ServiceCollection().BuildServiceProvider());
+        // Created by the container, because the constructor differs between Umbraco versions.
+        MediaFileManager fileManager = new ServiceCollection()
+            .AddSingleton(StorageFileSystem.Create(_storage))
+            .AddSingleton(Fake<IMediaPathScheme>.Create((method, _) => throw new NotSupportedException(method.Name)))
+            .AddSingleton<ILogger<MediaFileManager>>(NullLogger<MediaFileManager>.Instance)
+            .AddSingleton(MediaTree.ShortStringHelper)
+            .AddSingleton(new Lazy<ICoreScopeProvider>(() => throw new NotSupportedException()))
+            .AddSingleton<MediaFileManager>()
+            .BuildServiceProvider()
+            .GetRequiredService<MediaFileManager>();
         return new MediaDocumentSource(_tree.Service, fileManager, new MediaUrlGeneratorCollection(() => [new PathGenerator()]));
     }
 
