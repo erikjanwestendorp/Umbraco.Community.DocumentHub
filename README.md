@@ -5,7 +5,7 @@ An extensible document hub for the Umbraco Backoffice. Bring release notes, user
 
 1. Add the `Umbraco.Community.DocumentHub` package to an Umbraco 17 site (it brings `Umbraco.Community.DocumentHub.Assets` along). Only prereleases are on NuGet for now, so give the version, and let its major match your Umbraco major: `dotnet add package Umbraco.Community.DocumentHub --version "17.0.0-*"` installs the latest prerelease for Umbraco 17.
 2. Configure one or more collections in `Umbraco:DocumentHub` (see [Configuration](#configuration)). DocumentHub registers itself through a composer; no code is needed.
-3. Put the documents where the collection's source reads them, for example a folder for the `fileSystem` source or a folder in a Git repository for the `azureDevOps` and `gitHub` sources.
+3. Put the documents where the collection's source reads them, for example a folder for the `fileSystem` source or a folder in a Git repository for the `azureDevOps` and `gitHub` sources, or a folder in the Media section for the `media` source.
 4. Log in to the backoffice: the DocumentHub button appears in the header, next to search.
 
 A typical setup has release notes from Azure DevOps next to user guides from the site itself. Both collections use the same list, the same viewers and the same document modal; only their configuration differs:
@@ -227,6 +227,35 @@ Without a token GitHub allows 60 requests an hour per IP address, shared with ev
 - **Modified** is the date of the last commit that changed the file. GitHub needs a request per file for it, so the dates are only read when the collection's configured `SortBy` is `Modified`; otherwise the column stays empty. The dates are kept in memory and read again only for changed files. The first list of a large collection therefore takes longer, and can use up the limit when there is no token.
 - When the limit is reached, DocumentHub keeps showing the last list and logs a warning with the time the limit resets. Dates that could not be read stay empty until the list is read again. Without an earlier list, and for opening documents, the error state is shown.
 
+### Media source (`media`)
+
+Serves documents from the Media section of Umbraco, so editors can manage them in the backoffice.
+
+| Setting | Description |
+|---|---|
+| `Folder` | The key (GUID) of a media folder. Optional; without it, the collection starts at the root of the Media section. |
+| `IncludeSubdirectories` | `true` to include documents in subfolders. Default `false`. |
+
+```json
+{
+  "Alias": "manuals",
+  "Name": "Manuals",
+  "Source": "media",
+  "Settings": {
+    "Folder": "11111111-2222-3333-4444-555555555555",
+    "IncludeSubdirectories": true
+  },
+  "FileExtensions": [".pdf", ".md"]
+}
+```
+
+To find the key, open the folder in the Media section: it is the GUID after `edit/` in the URL (`/umbraco/section/media/workspace/media/edit/<key>`). The key stays the same when the folder is renamed or moved.
+
+- **Storage.** Files are read through Umbraco's own media file system, so the source works with files on disk and with storage providers that replace it, such as `Umbraco.StorageProviders.AzureBlob`. It has no storage settings of its own.
+- **Access.** Everyone with access to DocumentHub sees these documents, also users whose media start node does not include the folder. Set `Folder`, and do not include the whole Media section when it holds files that not every backoffice user may read.
+- The list shows the name of the media item. **Modified** is the date the media item was last changed. Items in the recycle bin are not shown. Changes show up after `CacheDuration` at most.
+- Document IDs are the keys of the media items, not paths, so relative links and images in Markdown documents do not work with this source. There is no **Open source** link.
+
 ### Custom document sources
 
 A source lists the documents of a collection and returns the content of one document. It knows nothing about the backoffice: viewers only see the normalized metadata and the content, so a new source works with every viewer. Implement `IDocumentSource` and register it in a composer:
@@ -365,6 +394,7 @@ The PDF is downloaded through the Management API and shown from a local blob URL
 - **Access** is the same for every collection and every backoffice user that passes the `DocumentHub.Access` policy. There is no per-collection or per-user-group permission yet; register a stricter `DocumentHub.Access` policy to limit who can use DocumentHub at all.
 - **Azure DevOps:** only Git repositories (not TFVC), one branch per collection, authentication with a personal access token only (no managed identity or service principal yet). The size of a document is only known when it is opened, and a file that changes between listing and opening is served as it is when opened.
 - **GitHub:** one branch per collection, authentication with a personal access token only (no GitHub App yet). Modified dates are only available when the collection is sorted on `Modified` by default.
+- **Media:** no relative links and images in Markdown, no **Open source** link, and no check of media start nodes.
 - **Large documents:** a document above `MaxFileSize` cannot be opened or downloaded; the list still shows it, and opening or downloading it shows a "too large" message. Markdown above 1 MB is offered as a download instead of being rendered.
 - **Viewers:** Markdown, PDF and plain text. Other types (for example Word, or images as documents) can be downloaded, or shown by a viewer from another package. Viewer manifests do not support conditions.
 - **Localization:** English and Dutch.

@@ -14,6 +14,7 @@ using Umbraco.Community.DocumentHub.Sources;
 using Umbraco.Community.DocumentHub.Sources.AzureDevOps;
 using Umbraco.Community.DocumentHub.Sources.FileSystem;
 using Umbraco.Community.DocumentHub.Sources.GitHub;
+using Umbraco.Community.DocumentHub.Sources.Media;
 
 namespace Umbraco.Community.DocumentHub.DependencyInjection;
 
@@ -35,6 +36,7 @@ public static class UmbracoBuilderExtensions
         builder.AddDocumentSource<FileSystemDocumentSource>();
         builder.AddDocumentSource<AzureDevOpsDocumentSource>();
         builder.AddDocumentSource<GitHubDocumentSource>();
+        builder.AddDocumentSource<MediaDocumentSource>();
 
         // Redirects are not followed: Azure DevOps redirects an unauthenticated request to its sign-in page, and the
         // token must never be sent anywhere else. Timeouts surface as a failing source (502).
